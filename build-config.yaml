@@ -1,10 +1,10 @@
-# BeautyFast build settings. BeautyFast reads this file from your GitHub repo when it builds your app.
+﻿# BeautyFast build settings. BeautyFast reads this file from your GitHub repo when it builds your app.
 name: "Coacervation Phase Diagrams"
 app_type: "flask"  # streamlit, flask, fastapi, nodejs
 runtime: "python-3.12"
 startup_command: "gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 1 --timeout 300 app:app"
 port: 5000  # must match the port in startup_command
-# github_url: add the new repo's URL here once it exists, e.g. "https://github.com/procter-gamble/Kyla_phase_diagrams"
+github_url: "https://github.com/fungk371/Kyla_phase_diagrams"
 description: "Plan, run, upload and analyze coacervation phase-diagram experiments: maps, summaries, rankings, dilution curves."
 data_classification: "business_use"  # or "hir" (Highly Restricted; needs authorized_groups)
 
@@ -13,3 +13,4 @@ function: ["Beauty Revealed"]
 
 # Non-secret settings, available to the app as environment variables. Secrets go in .env instead.
 env: {PHASE_DATA_DIR: "/tmp/phasediagram", MPLCONFIGDIR: "/tmp/matplotlib", DATABRICKS_SERVER_HOSTNAME: "adb-7620231096555687.7.azuredatabricks.net", DATABRICKS_HTTP_PATH: "/sql/1.0/warehouses/dafdca59f4814dd3"}
+
