@@ -230,7 +230,7 @@ def read_compositions(excel_file):
     print(f"    Volume columns: {list(volumes.columns)}")
     
     # Read solution metadata
-    solutions = pd.read_excel(excel_file, sheet_name='Test Solutions')
+    solutions = pd.read_excel(excel_file, sheet_name='Test Solutions', dtype={'Nexus_ID': str})
     print(f"    Solutions: {len(solutions)} solutions")
     
     # Extract surfactant, co-surfactant, and polymer names
@@ -256,7 +256,16 @@ def read_compositions(excel_file):
         sol_id = row['Solution']
         conc = row['Concentration']
         units = str(row.get('Units', '')).strip().lower()
-        
+        # Optional active-% correction. If the Test Solutions sheet has an
+        # "Active" column (e.g. 29 for a 29%-active SLS stock), the recorded
+        # Concentration is treated as AS-SUPPLIED and multiplied by the active
+        # fraction to get true active %. Prevents the SLE3S/SLS 28-29% error.
+        active = None
+        for _k in ('Active', 'Active %', 'Active_pct', 'Active%', 'Active_Percent'):
+            if _k in row.index and pd.notna(row.get(_k)):
+                active = row.get(_k)
+                break
+
         if pd.notna(conc):
             # Determine if this is water/buffer (skip) or a chemical concentration
             is_water = sol_id in ['Water', 'Buffer', 'SW1']
@@ -274,6 +283,18 @@ def read_compositions(excel_file):
             else:
                 # Unknown unit - treat as already a fraction
                 sol_conc[sol_id] = conc
+
+            # Apply the active-% correction (true active = as-supplied x active fraction).
+            if active is not None and not is_water:
+                try:
+                    af = float(active)
+                    if af > 1:            # given as a percent, e.g. 29
+                        af = af / 100.0
+                    if 0 < af <= 1:
+                        sol_conc[sol_id] *= af
+                        print(f"      [active-correct] {sol_id}: x{af:.3f} (as-supplied -> true active)")
+                except (TypeError, ValueError):
+                    pass
         else:
             sol_conc[sol_id] = 0
     
@@ -347,10 +368,17 @@ def read_compositions(excel_file):
     compositions['cosurfactant_name'] = cosurfactant_name
     compositions['polymer_name'] = polymer_name
     
-    # Store solution concentrations as JSON
-    compositions['solution_concentrations_json'] = json.dumps(
-        {k: v*100 for k, v in sol_conc.items()}  # Store as percentages
-    )
+    # Store solution concentrations as JSON (+ FIS/Nexus batch ids from the Nexus_ID column)
+    stored = {k: v*100 for k, v in sol_conc.items()}  # Store as percentages
+    if 'Nexus_ID' in solutions.columns:
+        # Excel may hand back an all-digit FIS number as 21720383.0; store it as typed.
+        clean = lambda v: re.sub(r"\.0$", "", str(v).strip())
+        ids = {str(r['Solution']): clean(r['Nexus_ID'])
+               for _, r in solutions.iterrows()
+               if pd.notna(r['Nexus_ID']) and str(r['Nexus_ID']).strip()}
+        if ids:
+            stored['_nexus_ids'] = ids
+    compositions['solution_concentrations_json'] = json.dumps(stored)
     
     return compositions
 

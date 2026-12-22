@@ -1,0 +1,577 @@
+"""Coacervation phase-diagram reports: maps, summary metrics, rankings, dilution curves and kinetics.
+
+A phase diagram here is a map of transmission (%T) over ANY two factors that were varied in the experiment:
+surfactant, co-surfactant, polymer, additive / salt, water hardness, pH, or anything stored in the optional
+``factors_json`` column. Low %T means turbid (coacervated / precipitated); a well counts as precipitated when its
+%T is below the threshold (75 % by default).
+"""
+from __future__ import annotations
+
+import base64
+import io
+import json
+import math
+import re
+import warnings
+
+import numpy as np
+import pandas as pd
+from matplotlib.figure import Figure
+from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator
+from scipy.interpolate import RegularGridInterpolator, griddata
+from scipy.ndimage import gaussian_filter
+
+import phase_data as data
+import phase_store as store
+
+CMAP = "RdYlGn"
+OCEAN, NAVY, INK, MUTED = "#4F7C94", "#1F3A5F", "#17324D", "#5a6775"
+DEFAULT_THRESHOLD, DEFAULT_CUTOFF = 75.0, 46.0
+MAX_PANELS = 24
+
+FACTORS = [
+    ("surfactant_pct", "Surfactant (%)"),
+    ("polymer_pct", "Polymer (%)"),
+    ("cosurfactant_pct", "Co-surfactant (%)"),
+    ("additive_pct", "Additive / salt (%)"),
+    ("water_hardness_gpg", "Water hardness (gpg)"),
+    ("ph", "pH"),
+]
+FACTOR_LABEL = dict(FACTORS)
+NAME_COLUMN = {"surfactant_pct": "surfactant_name", "polymer_pct": "polymer_name",
+               "cosurfactant_pct": "cosurfactant_name"}
+GROUPS = {"polymer": "Polymer", "surfactant": "Surfactant", "ph": "pH", "water": "Water", "type": "Experiment type"}
+
+
+# --------------------------------------------------------------------------- #
+# loading
+# --------------------------------------------------------------------------- #
+def library() -> dict[str, dict]:
+    """experiment_id -> organised row (name, polymer, surfactant, pH, water, type, tags, date)."""
+    rows = data.enrich_library(store.list_experiments())
+    return {str(r["experiment_id"]): r for r in rows}
+
+
+def load(experiment_id: str) -> pd.DataFrame:
+    """Every well x read of one experiment, with one numeric column per factor that exists for it."""
+    df = store._all_measurements(str(experiment_id))
+    if df.empty:
+        return df
+    df = df.copy()
+    for col in ("transmission_pct", "timepoint_minutes", "surfactant_pct", "polymer_pct", "cosurfactant_pct",
+                "water_hardness_gpg", "volume_ADD1", "total_volume_uL"):
+        if col in df:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+    df = df[df["transmission_pct"].notna()]
+    info = data.stock_info(df["solution_concentrations_json"].iloc[0] if len(df) else "")["conc_pct"]
+    add_conc = float(info.get("ADD1") or 0)
+    if add_conc > 0 and "volume_ADD1" in df and df["volume_ADD1"].fillna(0).gt(0).any():
+        df["additive_pct"] = df["volume_ADD1"].fillna(0) * add_conc / df["total_volume_uL"]
+    override = data._load(data.TAGS_PATH).get(str(experiment_id), {}).get("ph")
+    ph = data.parse_ph(override, df["surfactant_name"].iloc[0] if "surfactant_name" in df else "",
+                       df["experiment_name"].iloc[0] if "experiment_name" in df else "", experiment_id)
+    if ph:
+        df["ph"] = float(ph)
+    if "factors_json" in df:
+        extra = df["factors_json"].map(lambda s: json.loads(s) if isinstance(s, str) and s.startswith("{") else {})
+        for key in sorted({k for d in extra for k in d}):
+            df[f"x:{key}"] = pd.to_numeric(extra.map(lambda d, k=key: d.get(k)), errors="coerce")
+    return df
+
+
+def _varies(series: pd.Series) -> bool:
+    values = pd.to_numeric(series, errors="coerce").dropna().round(6)
+    return values.nunique() > 1
+
+
+def factor_keys(df: pd.DataFrame) -> list[str]:
+    keys = [k for k, _ in FACTORS if k in df and _varies(df[k])]
+    return keys + [c for c in df.columns if c.startswith("x:") and _varies(df[c])]
+
+
+def factor_label(key: str) -> str:
+    return FACTOR_LABEL.get(key) or (key[2:] if key.startswith("x:") else key)
+
+
+def axis_label(df: pd.DataFrame, key: str) -> str:
+    """'KG30M concentration (%)' when the component name is known, otherwise the generic factor label."""
+    column = NAME_COLUMN.get(key)
+    name = str(df[column].dropna().iloc[0]) if column and column in df and df[column].notna().any() else ""
+    if name and name.lower() != "none" and key.endswith("_pct"):
+        return f"{name} concentration (%)"
+    return factor_label(key)
+
+
+def available_factors(experiment_ids: list[str]) -> list[dict]:
+    """Factors that vary in at least one selected experiment, most widely varied first."""
+    counts: dict[str, int] = {}
+    for eid in experiment_ids:
+        df = load(eid)
+        for key in factor_keys(df) if not df.empty else []:
+            counts[key] = counts.get(key, 0) + 1
+    order = [k for k, _ in FACTORS]
+    keys = sorted(counts, key=lambda k: (-counts[k], order.index(k) if k in order else 99, k))
+    return [{"key": k, "label": factor_label(k), "n": counts[k]} for k in keys]
+
+
+# --------------------------------------------------------------------------- #
+# kinetics and metrics (same definitions as the technical report)
+# --------------------------------------------------------------------------- #
+def kinetics(df: pd.DataFrame) -> dict:
+    """Plate-average %T per read and t95 = first read at which the average reaches 95 % of its final value."""
+    avg = df.groupby("timepoint_minutes")["transmission_pct"].mean()
+    times, values = [float(t) for t in avg.index], [float(v) for v in avg.values]
+    if not times:
+        return {"times": [], "avg": [], "t95": None}
+    target = 0.95 * values[-1]
+    t95 = next((t for t, v in zip(times, values) if v >= target), times[-1])
+    return {"times": times, "avg": values, "t95": t95}
+
+
+def pick_time(times: list[float], when, t95, cutoff: float) -> float:
+    if not times:
+        return 0.0
+    if when == "last":
+        return times[-1]
+    if when == "cutoff":
+        return min(times, key=lambda t: abs(t - cutoff))
+    if isinstance(when, (int, float)):
+        return min(times, key=lambda t: abs(t - float(when)))
+    target = t95 if t95 is not None else times[-1]
+    return min(times, key=lambda t: abs(t - target))
+
+
+def plate_metrics(sub: pd.DataFrame, threshold: float) -> dict:
+    t = sub["transmission_pct"].dropna()
+    if t.empty:
+        return {"precipitated_pct": None, "strength": None, "mean_t": None, "n_wells": 0}
+    cloudy = t[t < threshold]
+    return {"precipitated_pct": round(100.0 * len(cloudy) / len(t), 1),
+            "strength": round(float((100.0 - cloudy).mean()), 1) if len(cloudy) else 0.0,
+            "mean_t": round(float(t.mean()), 1), "n_wells": int(len(t))}
+
+
+def response_class(pct) -> str:
+    if pct is None:
+        return ""
+    return "Negligible" if pct < 5 else "Limited" if pct < 25 else "Moderate" if pct < 50 else "Broad"
+
+
+def kinetic_class(t95, times, cutoff: float, pct) -> str:
+    if t95 is None or pct is None or pct < 5:
+        return ""
+    first_two = times[1] if len(times) > 1 else times[0]
+    return "Immediate" if t95 <= first_two else ("Slow" if t95 > cutoff else "Progressive")
+
+
+# --------------------------------------------------------------------------- #
+# maps
+# --------------------------------------------------------------------------- #
+def _scale(values: pd.Series) -> str:
+    lo, hi = float(values.min()), float(values.max())
+    return "log" if lo > 0 and hi / lo >= 10 else "linear"
+
+
+def _grid(sub: pd.DataFrame, xk: str, yk: str, n: int, sx: str, sy: str):
+    """Interpolated %T on an n x n grid (averaging replicate wells first), in the plotted scale."""
+    pts = sub[[xk, yk, "transmission_pct"]].dropna()
+    pts = pts.assign(**{xk: pts[xk].round(6), yk: pts[yk].round(6)}).groupby([xk, yk], as_index=False).mean()
+    if pts[xk].nunique() < 3 or pts[yk].nunique() < 3:
+        raise ValueError("not enough distinct levels on both axes")
+    tx = np.log10(pts[xk]) if sx == "log" else pts[xk].to_numpy(float)
+    ty = np.log10(pts[yk]) if sy == "log" else pts[yk].to_numpy(float)
+    tx, ty = np.asarray(tx, float), np.asarray(ty, float)
+    gx, gy = np.linspace(tx.min(), tx.max(), n), np.linspace(ty.min(), ty.max(), n)
+    GX, GY = np.meshgrid(gx, gy)
+    unit = lambda v, a: (v - a.min()) / ((a.max() - a.min()) or 1.0)  # noqa: E731
+    xy = np.column_stack([unit(tx, tx), unit(ty, ty)])
+    target = (unit(GX, tx), unit(GY, ty))
+    z = pts["transmission_pct"].to_numpy(float)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        Z = griddata(xy, z, target, method="linear")
+        if np.isnan(Z).any():
+            Z = np.where(np.isnan(Z), griddata(xy, z, target, method="nearest"), Z)
+    Z = gaussian_filter(Z, sigma=max(1.0, n / 150.0), mode="nearest")
+    X = 10 ** GX if sx == "log" else GX
+    Y = 10 ** GY if sy == "log" else GY
+    return X, Y, np.clip(Z, 0, 100)
+
+
+def _nice_ticks(lo: float, hi: float, scale: str) -> list[float]:
+    if scale == "linear":
+        step = (hi - lo) / 5 or 1
+        mag = 10 ** math.floor(math.log10(step))
+        step = min((m * mag for m in (1, 2, 2.5, 5, 10) if m * mag >= step), default=step)
+        first = math.ceil(lo / step) * step
+        return [round(first + i * step, 10) for i in range(int((hi - first) / step) + 1)]
+    ticks = [m * 10.0 ** e for e in range(math.floor(math.log10(lo)) - 1, math.ceil(math.log10(hi)) + 1)
+             for m in (1, 2, 5)]
+    ticks = [t for t in ticks if lo * 0.95 <= t <= hi * 1.05]
+    while len(ticks) > 7:
+        ticks = ticks[::2]
+    return ticks
+
+
+def _style_axis(ax, sub, xk, yk, sx, sy, small: bool):
+    ax.set_xscale("log" if sx == "log" else "linear")
+    ax.set_yscale("log" if sy == "log" else "linear")
+    for axis, key, scale in ((ax.xaxis, xk, sx), (ax.yaxis, yk, sy)):
+        lo, hi = float(sub[key].min()), float(sub[key].max())
+        ticks = _nice_ticks(lo, hi, scale)
+        if small and len(ticks) > 4:
+            ticks = ticks[::2]
+        axis.set_major_locator(FixedLocator(ticks))
+        axis.set_minor_locator(NullLocator())
+        axis.set_major_formatter(FuncFormatter(lambda v, _p: f"{v:g}"))
+    ax.tick_params(labelsize=6.5 if small else 9, length=2)
+    ax.grid(True, color="white", alpha=0.35, lw=0.5)
+
+
+def draw_map(ax, sub, xk, yk, threshold, *, n=200, small=False, title=None, tag=None, show_wells=True):
+    sx, sy = _scale(sub[xk]), _scale(sub[yk])
+    X, Y, Z = _grid(sub, xk, yk, n, sx, sy)
+    filled = ax.contourf(X, Y, Z, levels=np.linspace(0, 100, 21), cmap=CMAP, vmin=0, vmax=100)
+    ax.contour(X, Y, Z, levels=[threshold], colors="black", linewidths=1.0 if small else 1.6)
+    if show_wells:
+        ax.scatter(sub[xk], sub[yk], s=2 if small else 5, c="#33404d", alpha=0.35, linewidths=0, zorder=3)
+    _style_axis(ax, sub, xk, yk, sx, sy, small)
+    pct = 100.0 * float((sub["transmission_pct"] < threshold).mean())
+    label = tag if tag is not None else f"{pct:.0f}% precipitated"
+    size = 7.5 if small else 11
+    ax.annotate(label, xy=(0, 1), xycoords="axes fraction", xytext=(0, 3), textcoords="offset points", va="bottom",
+                ha="left", color="white", fontsize=size, fontweight="bold", annotation_clip=False,
+                bbox=dict(boxstyle="round,pad=0.28", fc=OCEAN, ec="none"))
+    if title:
+        ax.set_title(title, loc="left", fontsize=8.5 if small else 12.5, fontweight="bold", color=INK,
+                     pad=size * 1.9 + 4)
+    return filled
+
+
+def _png(fig, dpi=105) -> str:
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=dpi, facecolor="white", bbox_inches="tight")
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _short(row: dict) -> str:
+    """Panel title: 'Surfactant x Polymer', falling back to the experiment name."""
+    surf, poly = str(row.get("surfactant_label") or "").strip(), str(row.get("polymer") or "").strip()
+    return f"{surf} \u00d7 {poly}" if surf and poly else str(row.get("experiment_name") or row.get("experiment_id"))
+
+
+def render_maps(panels: list[dict], xk: str, yk: str, threshold: float, title: str, when_text: str) -> str:
+    n = len(panels)
+    cols = 1 if n == 1 else 2 if n <= 4 else 3 if n <= 9 else 4
+    rows = math.ceil(n / cols)
+    small = n > 4
+    size = 5.2 if n == 1 else 4.1 if not small else 3.4
+    fig = Figure(figsize=(size * cols + 1.4, size * rows + 1.3))
+    axes = fig.subplots(rows, cols, squeeze=False)
+    for ax in axes.flat:
+        ax.set_visible(False)
+    filled = None
+    for i, p in enumerate(panels):
+        ax = axes[i // cols][i % cols]
+        ax.set_visible(True)
+        filled = draw_map(ax, p["df"], xk, yk, threshold, small=small, n=170 if n > 4 else 220,
+                          title=p["title"], tag=p.get("tag"))
+        ax.set_box_aspect(1)
+        if n == 1:
+            ax.set_xlabel(axis_label(p["df"], xk), fontsize=10, style="italic")
+            ax.set_ylabel(axis_label(p["df"], yk), fontsize=10, style="italic")
+    if n > 1:
+        fig.supxlabel(f"{factor_label(xk)}{'  (log scale)' if _scale(panels[0]['df'][xk]) == 'log' else ''}",
+                      fontsize=10, color=MUTED, y=0.05)
+        fig.supylabel(f"{factor_label(yk)}{'  (log scale)' if _scale(panels[0]['df'][yk]) == 'log' else ''}",
+                      fontsize=10, color=MUTED)
+    fig.suptitle(title, fontsize=14, fontweight="bold", color=INK, y=0.995)
+    fig.tight_layout(rect=(0.01, 0.07, 0.9, 0.96))
+    cax = fig.add_axes([0.93, 0.25, 0.016, 0.5])
+    cbar = fig.colorbar(filled, cax=cax)
+    cbar.set_label("Transmission (%T)", fontsize=9)
+    cbar.set_ticks([0, 25, 50, 75, 90])
+    cbar.ax.tick_params(labelsize=8)
+    fig.text(0.5, 0.005, f"Tag = % of wells precipitated (< {threshold:g} %T) {when_text}. Black line = {threshold:g} %T; "
+             "green = clear, orange/red = turbid.", ha="center", fontsize=8.5, color=MUTED)
+    return _png(fig)
+
+
+# --------------------------------------------------------------------------- #
+# dilution-curve analogues and kinetics overlay
+# --------------------------------------------------------------------------- #
+def auto_ratios(panels: list[dict], xk: str, yk: str) -> list[float]:
+    """Four fixed x:y ratios spread across the ratios the design actually covers."""
+    lo, hi = [], []
+    for p in panels:
+        d = p["df"]
+        lo.append(float(d[xk].min()) / float(d[yk].max()))
+        hi.append(float(d[xk].max()) / float(d[yk].min()))
+    a, b = max(lo), min(hi)
+    if not a < b:
+        a, b = float(np.median(lo)), float(np.median(hi))
+    nice = [m * 10.0 ** e for e in range(-3, 6) for m in (1, 2, 5) if a <= m * 10.0 ** e <= b]
+    if len(nice) > 4:
+        nice = [nice[round(i)] for i in np.linspace(0, len(nice) - 1, 4)]
+    return nice or [float(f"{np.sqrt(a * b):.2g}")]
+
+
+def render_curves(panels: list[dict], xk: str, yk: str, threshold: float, ratios: list[float], when_text: str) -> str:
+    n = len(panels)
+    cols = 1 if n == 1 else 2 if n <= 4 else 3
+    rows = math.ceil(n / cols)
+    fig = Figure(figsize=(4.6 * cols + 0.6, 3.5 * rows + 1.1))
+    axes = fig.subplots(rows, cols, squeeze=False, sharey=True)
+    for ax in axes.flat:
+        ax.set_visible(False)
+    palette = ["#1F3A5F", "#4F7C94", "#C58B2B", "#B5523B", "#6B8E5A", "#7A6A9B"]
+    for i, p in enumerate(panels):
+        ax = axes[i // cols][i % cols]
+        ax.set_visible(True)
+        d = p["df"]
+        sx, sy = _scale(d[xk]), _scale(d[yk])
+        X, Y, Z = _grid(d, xk, yk, 220, sx, sy)
+        gx, gy = (np.log10(X[0]) if sx == "log" else X[0]), (np.log10(Y[:, 0]) if sy == "log" else Y[:, 0])
+        interp = RegularGridInterpolator((gy, gx), Z, bounds_error=False, fill_value=None)
+        for j, ratio in enumerate(ratios):
+            lo = max(d[xk].min(), ratio * d[yk].min())
+            hi = min(d[xk].max(), ratio * d[yk].max())
+            if not lo < hi:
+                continue
+            t = np.geomspace(lo, hi, 60)
+            px, py = t, t / ratio
+            pts = np.column_stack([np.log10(py) if sy == "log" else py, np.log10(px) if sx == "log" else px])
+            ax.plot(t, interp(pts), lw=2, color=palette[j % len(palette)], label=f"{ratio:g} : 1")
+        ax.axhline(threshold, color="black", ls=":", lw=1.2)
+        ax.set_xscale("log")
+        ax.xaxis.set_major_locator(FixedLocator(_nice_ticks(float(d[xk].min()), float(d[xk].max()), "log")))
+        ax.xaxis.set_minor_locator(NullLocator())
+        ax.invert_xaxis()
+        ax.set_ylim(0, 100)
+        ax.grid(True, alpha=0.3)
+        ax.set_title(p["title"], loc="left", fontsize=10, fontweight="bold", color=INK)
+        ax.tick_params(labelsize=8)
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _p: f"{v:g}"))
+        if i // cols == rows - 1 or i + cols >= n:
+            ax.set_xlabel(f"{factor_label(xk)}  \u2014 diluting \u2192", fontsize=8.5)
+        if i % cols == 0:
+            ax.set_ylabel("Transmission (%T)", fontsize=9)
+        if i == 0:
+            ax.legend(title=f"{factor_label(xk).split(' (')[0]} : {factor_label(yk).split(' (')[0]}", fontsize=7.5,
+                      title_fontsize=7.5, loc="lower left")
+    fig.suptitle("Dilution-curve analogues: fixed ratios traced through each map", fontsize=13, fontweight="bold",
+                 color=INK, y=0.995)
+    fig.tight_layout(rect=(0, 0.04, 1, 0.96))
+    fig.text(0.5, 0.005, f"Each line keeps the ratio fixed while both concentrations fall (left to right), {when_text}. "
+             f"Dotted line = {threshold:g} %T.", ha="center", fontsize=8.5, color=MUTED)
+    return _png(fig)
+
+
+def render_kinetics(items: list[dict], threshold: float) -> str:
+    fig = Figure(figsize=(9.4, 5.2))
+    ax = fig.subplots()
+    palette = ["#1F3A5F", "#4F7C94", "#C58B2B", "#B5523B", "#6B8E5A", "#7A6A9B", "#8C8C8C", "#2E9E9E"]
+    for i, it in enumerate(items):
+        k = it["kin"]
+        color = palette[i % len(palette)]
+        ax.plot(k["times"], k["avg"], "-o", ms=3.5, lw=1.8, color=color,
+                label=f"{it['title']}  (t95 {k['t95']:.1f} min)" if k["t95"] is not None else it["title"])
+        if k["t95"] is not None:
+            ax.axvline(k["t95"], color=color, lw=0.7, ls="--", alpha=0.45)
+    ax.axhline(threshold, color="black", ls=":", lw=1.2)
+    ax.set_ylim(0, 100)
+    ax.set_xlabel("Read time (min)")
+    ax.set_ylabel("Plate-average transmission (%T)")
+    ax.grid(True, alpha=0.3)
+    ax.legend(fontsize=8, loc="center left", bbox_to_anchor=(1.01, 0.5), frameon=False)
+    ax.set_title("Kinetics: plate-average %T over time (dashed line = t95)", loc="left", fontsize=12.5,
+                 fontweight="bold", color=INK)
+    fig.tight_layout()
+    return _png(fig)
+
+
+# --------------------------------------------------------------------------- #
+# plain-language summary
+# --------------------------------------------------------------------------- #
+def _eta_squared(values: pd.Series, groups: pd.Series) -> float | None:
+    frame = pd.DataFrame({"v": values, "g": groups}).dropna()
+    if frame["g"].nunique() < 2 or len(frame) < 4 or frame["g"].nunique() == len(frame):
+        return None
+    total = ((frame["v"] - frame["v"].mean()) ** 2).sum()
+    if total <= 0:
+        return None
+    between = frame.groupby("g")["v"].apply(lambda s: len(s) * (s.mean() - frame["v"].mean()) ** 2).sum()
+    return float(between / total)
+
+
+def group_value(row: dict, group: str) -> str:
+    if group == "polymer":
+        return str(row.get("polymer") or "").strip()
+    if group == "surfactant":
+        return str(row.get("surfactant_label") or "").strip()
+    if group == "ph":
+        return f"pH {row['ph']}" if row.get("ph") else ""
+    if group == "water":
+        return str(row.get("water") or "")
+    if group == "type":
+        return str(row.get("type") or "")
+    return ""
+
+
+def write_summary(rows: list[dict], group_by: str, xl: str, yl: str, threshold: float, when_text: str,
+                  cutoff: float) -> list[dict]:
+    out: list[dict] = []
+    n = len(rows)
+    out.append({"title": "What was mapped", "text": (
+        f"{n} experiment{'s' if n != 1 else ''} mapped with {xl} on the x-axis and {yl} on the y-axis, {when_text}. "
+        f"A well counts as precipitated (turbid, coacervated) when its transmission is below {threshold:g} %T. "
+        "Three numbers describe each map: the share of wells precipitated, the strength (average turbidity of the "
+        "precipitated wells, 100 minus %T) and the mean %T over all wells.")})
+    ranked = [r for r in rows if r["precipitated_pct"] is not None]
+    if not ranked:
+        return out
+    top, bottom = ranked[0], ranked[-1]
+    line = (f"{top['name']} gives the broadest response: {top['precipitated_pct']:g}% of wells precipitated, strength "
+            f"{top['strength']:g}, mean %T {top['mean_t']:g}.")
+    if n > 1:
+        line += f" At the other end, {bottom['name']} reaches {bottom['precipitated_pct']:g}%."
+    negligible = [r["name"] for r in ranked if r["precipitated_pct"] < 5]
+    if negligible and n > 1:
+        shown = ", ".join(negligible[:5]) + (f" and {len(negligible) - 5} more" if len(negligible) > 5 else "")
+        line += (f" {len(negligible)} of {n} {'shows' if len(negligible) == 1 else 'show'} negligible coacervation "
+                 f"(under 5% of wells): {shown}.")
+    out.append({"title": "Headline", "text": line})
+
+    if n >= 4:
+        scores = []
+        for g, label in GROUPS.items():
+            groups = pd.Series([group_value(r, g) or None for r in ranked])
+            eta = _eta_squared(pd.Series([r["precipitated_pct"] for r in ranked]), groups)
+            if eta is not None:
+                scores.append((eta, g, label))
+        if scores:
+            scores.sort(reverse=True)
+            text = "; ".join(f"{label if label == 'pH' else label.lower()} {eta * 100:.0f}%" for eta, _g, label in scores)
+            out.append({"title": "What organises the response", "text": (
+                f"Share of the spread in precipitated wells explained by each grouping: {text}. Higher means that "
+                "grouping sorts the experiments more cleanly. Groupings overlap (the same polymer is often run in "
+                "one surfactant), so read this as a guide, not a proof.")})
+    if group_by in GROUPS and n >= 2:
+        buckets: dict[str, list[float]] = {}
+        for r in ranked:
+            key = group_value(r, group_by)
+            if key:
+                buckets.setdefault(key, []).append(r["precipitated_pct"])
+        if len(buckets) >= 2:
+            ordered = sorted(buckets.items(), key=lambda kv: -np.mean(kv[1]))
+            parts = [f"{k}: average {np.mean(v):.0f}% (range {min(v):.0f}\u2013{max(v):.0f}%, n = {len(v)})"
+                     for k, v in ordered[:8]]
+            out.append({"title": f"By {GROUPS[group_by].lower()}", "text": "; ".join(parts) + "."})
+
+    slow = [r for r in ranked if r["kinetic_class"] == "Slow"]
+    fast = [r for r in ranked if r["kinetic_class"] == "Immediate"]
+    if slow or fast:
+        bits = []
+        if fast:
+            bits.append(f"{len(fast)} {'reaches' if len(fast) == 1 else 'reach'} the final response by the first reads")
+        if slow:
+            names = ", ".join(f"{r['name']} (t95 {r['t95']:g} min)" for r in slow[:4])
+            bits.append(f"{len(slow)} {'is' if len(slow) == 1 else 'are'} still developing past {cutoff:g} min: {names}")
+        text = "; ".join(bits)
+        out.append({"title": "Timing", "text": text[0].upper() + text[1:] + ". For slow systems, maps at a common "
+                    "time are pre-equilibrium snapshots."})
+    out.append({"title": "How to read this", "text": (
+        "These are optical, chemistry-relative screens: they show where and how strongly turbidity develops, not "
+        "the composition or morphology of the precipitate. Maps are interpolated between wells; replicate wells are "
+        "averaged. Treat ranking as relative to the conditions tested.")})
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# report
+# --------------------------------------------------------------------------- #
+def build_report(experiment_ids: list[str], xk: str = "surfactant_pct", yk: str = "polymer_pct",
+                 threshold: float = DEFAULT_THRESHOLD, when="equilibrium", cutoff: float = DEFAULT_CUTOFF,
+                 group_by: str = "polymer", ratios: list[float] | None = None, title: str = "") -> dict:
+    ids = [str(e).strip() for e in experiment_ids if str(e).strip()]
+    if not ids:
+        return {"ok": False, "error": "Select at least one experiment."}
+    meta = library()
+    xl_default, yl_default = factor_label(xk), factor_label(yk)
+    rows, panels, notes = [], [], []
+    for eid in ids:
+        df = load(eid)
+        info = meta.get(eid, {"experiment_id": eid})
+        name = str(info.get("experiment_name") or eid)
+        if df.empty:
+            notes.append(f"{name}: no measurements.")
+            continue
+        kin = kinetics(df)
+        tp = pick_time(kin["times"], when, kin["t95"], cutoff)
+        sub = df[df["timepoint_minutes"] == tp]
+        metrics = plate_metrics(sub, threshold)
+        row = {"experiment_id": eid, "name": name, "surfactant": info.get("surfactant_label", ""),
+               "polymer": info.get("polymer", ""), "ph": info.get("ph", ""), "water": info.get("water", ""),
+               "type": info.get("type", ""), "read_min": round(tp, 1), "t95": None if kin["t95"] is None else round(kin["t95"], 1),
+               **metrics, "response": response_class(metrics["precipitated_pct"]),
+               "kinetic_class": kinetic_class(kin["t95"], kin["times"], cutoff, metrics["precipitated_pct"]),
+               "surfactant_label": info.get("surfactant_label", ""), "df": None}
+        rows.append(row)
+        usable = (xk in df and yk in df and _varies(sub[xk]) and _varies(sub[yk]))
+        if not usable:
+            notes.append(f"{name}: {xl_default} and {yl_default} are not both varied here, so it is in the table "
+                         "but not on the maps.")
+            continue
+        panels.append({"row": row, "df": sub, "kin": kin, "title": _short({**info, "experiment_name": name})})
+    rows = [r for r in rows if r["precipitated_pct"] is not None]
+    rows.sort(key=lambda r: (-(r["precipitated_pct"] or 0), -(r["strength"] or 0)))
+    for i, r in enumerate(rows, 1):
+        r["rank"] = i
+    if not rows:
+        return {"ok": False, "error": "No measurements found for the selected experiments.", "notes": notes}
+
+    rank_of = {r["experiment_id"]: r["rank"] for r in rows}
+    panels.sort(key=lambda p: (group_value(p["row"], group_by) if group_by in GROUPS else "", rank_of[p["row"]["experiment_id"]]))
+    shown = panels[:MAX_PANELS]
+    if len(panels) > MAX_PANELS:
+        notes.append(f"Maps show the first {MAX_PANELS} of {len(panels)} experiments; the table lists all.")
+    when_text = {"equilibrium": "at each experiment's t95 read", "last": "at each experiment's last read",
+                 "cutoff": f"at the read nearest {cutoff:g} min"}.get(when, f"at the read nearest {when} min")
+    result: dict = {"ok": True, "notes": notes, "when_text": when_text}
+    result["table"] = [{k: v for k, v in r.items() if k != "df"} for r in rows]
+    result["summary"] = write_summary(rows, group_by, xl_default, yl_default, threshold, when_text, cutoff)
+    if shown:
+        heading = (title or "").strip() or (f"{shown[0]['title']}" if len(shown) == 1 else
+                                            f"Coacervation phase diagrams: {xl_default} vs {yl_default}")
+        result["map_image"] = render_maps(shown, xk, yk, threshold, heading, when_text)
+        concentration = xk.endswith("_pct") and yk.endswith("_pct")
+        if concentration:
+            used = ratios or auto_ratios(shown, xk, yk)
+            result["ratios"] = used
+            curve_panels = shown[:9]
+            if len(shown) > len(curve_panels):
+                notes.append(f"Dilution curves show the first {len(curve_panels)} of {len(shown)} mapped experiments.")
+            try:
+                result["curves_image"] = render_curves(curve_panels, xk, yk, threshold, used, when_text)
+            except Exception as exc:  # noqa: BLE001
+                notes.append(f"Dilution curves could not be drawn: {exc}")
+        else:
+            notes.append("Dilution-curve analogues need two concentration axes, so they are skipped for this choice.")
+        kin_items = _pick_kinetics(shown, rows)
+        result["kinetics_image"] = render_kinetics(kin_items, threshold)
+    else:
+        notes.append("None of the selected experiments varied both chosen factors, so no maps were drawn.")
+    return result
+
+
+def _pick_kinetics(panels: list[dict], rows: list[dict]) -> list[dict]:
+    """At most 8 traces: the strongest, the weakest and the slowest systems."""
+    if len(panels) <= 8:
+        return panels
+    by_rank = sorted(panels, key=lambda p: p["row"]["rank"])
+    slow = sorted((p for p in panels if p["kin"]["t95"] is not None), key=lambda p: -p["kin"]["t95"])
+    chosen: list[dict] = []
+    for p in by_rank[:3] + by_rank[-2:] + slow[:3]:
+        if p not in chosen and len(chosen) < 8:
+            chosen.append(p)
+    return chosen

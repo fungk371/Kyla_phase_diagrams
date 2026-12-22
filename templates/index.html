@@ -1,1366 +1,874 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Surfactant Phase Diagram Analysis</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Coacervation Phase Diagrams</title>
+<style>
+  :root { --blue:#2F5D75; --ocean:#4F7C94; --tint:#EAF1F5; --bg:#f7f9fb; --line:#d7e0e6; --ok:#1e7b4b; --warn:#8a5a00; --err:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Segoe UI',Roboto,Arial,sans-serif; background:var(--bg); color:#1c2530; }
+  header { background:#fff; color:#1F3A5F; padding:16px 24px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:3px solid var(--ocean); }
+  header h1 { margin:0; font-size:21px; font-weight:600; letter-spacing:.2px; }
+  header p { margin:3px 0 0; color:#5a6775; font-size:13px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { font-size:12px; padding:4px 10px; border-radius:12px; background:var(--tint); color:#3d5566; }
+  .chip.on { background:#d9ece2; color:#14532d; } .chip.off { background:#f3e3e1; color:#7a1a14; }
+  .steps { display:flex; gap:8px; padding:12px 24px; background:#fff; border-bottom:1px solid var(--line); }
+  .step { flex:1 1 0; text-align:left; padding:10px 14px; border:1px solid var(--line); border-radius:10px; cursor:pointer; font-weight:700; font-size:14px; background:#fff; color:#1F3A5F; transition:background .12s, border-color .12s; }
+  .step small { display:block; font-weight:500; font-size:12px; opacity:.8; margin-top:2px; }
+  .step:hover { background:var(--tint); border-color:var(--ocean); }
+  .step.active { background:var(--ocean); border-color:var(--ocean); color:#fff; }
+  .stk { border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:10px; background:#fbfcfe; }
+  .stk h3 { margin:0 0 6px; font-size:13px; color:var(--blue); display:flex; justify-content:space-between; align-items:center; }
+  .stk h3 button { width:auto; padding:3px 10px; font-size:12px; }
+  .mini { width:auto !important; padding:3px 10px !important; font-size:12px !important; }
+  .stepcard { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; background:#fff; }
+  .stepcard .no { display:inline-block; background:var(--ocean); color:#fff; border-radius:50%; width:22px; height:22px; text-align:center; line-height:22px; font-size:12px; font-weight:700; margin-right:6px; }
+  .stepcard input.act { width:90px; padding:3px 6px; }
+  @media print { header, .steps, .intro, #psEditor, .noprint { display:none !important; } .content { display:block; padding:0; } body { background:#fff; } }
+  .drop { border:2px dashed #9fb8c6; border-radius:10px; padding:26px; text-align:center; color:#4a5560; background:#f8fbfd; margin-bottom:8px; }
+  .drop.over { background:var(--tint); border-color:var(--ocean); }
+  .filters { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; }
+  .filters > div { flex:1 1 130px; min-width:110px; } .filters > .grow { flex:3 1 250px; }
+  .tag { display:inline-block; font-size:11px; padding:1px 8px; border-radius:10px; background:var(--tint); color:var(--blue); margin:1px 3px 1px 0; white-space:nowrap; }
+  .tag.type { background:#e3ecf1; color:#2F5D75; } .tag.warn { background:#fbeccd; color:#8a5a00; } .tag.ok { background:#d7efe0; color:#14532d; }
+  tr.sel td { background:#d6e5ee; } tr.clickable { cursor:pointer; } tr.clickable:hover td { background:#f1f6f9; }
+  tr.grp td { background:var(--tint); font-weight:700; color:var(--blue); }
+  .gcard { border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:10px; background:#fbfcfe; }
+  .stat { font-size:12px; color:#5b6672; }
+  td small { color:#6b7480; display:block; }
+  .panel[hidden] { display:none; }
+  .intro { padding:12px 24px; background:var(--tint); border-bottom:1px solid var(--line); font-size:13px; color:#42525e; }
+  .intro b { color:var(--blue); }
+  .content { padding:18px 24px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18px; align-items:start; }
+  .content.one { grid-template-columns:minmax(0,1fr); max-width:1200px; }
+  @media (max-width:1100px){ .content { grid-template-columns:minmax(0,1fr); } }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  .card h2 { margin:0 0 4px; font-size:14px; text-transform:uppercase; letter-spacing:.4px; color:var(--blue); }
+  .card .sub { margin:0 0 10px; font-size:12.5px; color:#5b6672; }
+  .muted { font-size:12px; color:#5b6672; display:block; margin-bottom:3px; }
+  label { display:block; font-size:13px; font-weight:600; margin:10px 0 4px; }
+  select, input, textarea, button { width:100%; padding:8px 10px; font-size:13px; border:1px solid var(--line); border-radius:6px; font-family:inherit; }
+  input[type=checkbox] { width:auto; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:6px; }
+  .row > div { flex:1 1 120px; min-width:100px; }
+  .row > .wide { flex:2 1 200px; }
+  .row > button { flex:0 0 auto; width:auto; padding:8px 16px; white-space:nowrap; }
+  button.primary { background:var(--ocean); color:#fff; border:none; font-weight:600; cursor:pointer; }
+  button.primary:hover { background:var(--blue); } button:disabled { opacity:.45; cursor:not-allowed; }
+  button.ghost { background:#fff; color:var(--blue); border:1px solid var(--ocean); font-weight:600; cursor:pointer; }
+  .group { margin-top:14px; padding-top:10px; border-top:1px dashed var(--line); font-weight:700; font-size:13px; color:#25405e; }
+  .msg { margin-top:8px; font-size:13px; min-height:18px; } .msg.ok { color:var(--ok); } .msg.err { color:var(--err); }
+  .warn { margin:6px 0 6px 18px; padding:0; color:var(--warn); font-size:12.5px; }
+  table { border-collapse:collapse; width:100%; font-size:12.5px; } th, td { border:1px solid var(--line); padding:4px 8px; text-align:left; }
+  th { background:var(--tint); color:var(--blue); position:sticky; top:0; }
+  .scroll { overflow:auto; max-height:320px; } .scroll.tall { max-height:560px; }
+  img.plot { max-width:100%; border:1px solid var(--line); border-radius:6px; margin-top:8px; }
+  .pill { font-size:11px; padding:2px 8px; border-radius:10px; background:var(--tint); color:var(--blue); }
+  .tag-ok { color:var(--ok); font-weight:600; } .tag-bad { color:var(--err); font-weight:600; }
+  ol.how { margin:6px 0 0 18px; padding:0; font-size:13px; line-height:1.6; }
+  .sumbox { border-left:4px solid var(--ocean); background:var(--tint); padding:10px 14px; margin:8px 0; border-radius:0 8px 8px 0; font-size:13.5px; line-height:1.55; }
+  .sumbox b { display:block; color:var(--blue); font-size:12px; text-transform:uppercase; letter-spacing:.4px; margin-bottom:2px; }
+  .figure { margin-top:14px; } .figure h3 { margin:0 0 4px; font-size:14px; color:var(--blue); }
+  .rc-Broad { color:#14532d; font-weight:600; } .rc-Moderate { color:#3f6b2e; } .rc-Limited { color:#8a5a00; } .rc-Negligible { color:#7b8794; }
+</style>
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h1>Surfactant Phase Diagram Analysis</h1>
-            <p class="subtitle">Comprehensive platform for phase diagram data management and visualization</p>
-        </header>
+<header>
+  <div>
+    <h1>Coacervation Phase Diagrams</h1>
+    <p>Map where coacervation forms as you vary surfactant, co-surfactant, polymer, salt, pH or any other factor &mdash; with plain-language summaries.</p>
+  </div>
+  <div class="chips"><span class="chip" id="chipNexus">Nexus: checking&hellip;</span><span class="chip" id="chipCloud">Cloud storage: checking&hellip;</span></div>
+</header>
 
-        <!-- Database Status Bar -->
-        <div class="db-status-bar" id="dbStatusBar">
-            <span id="dbStatusText">Checking database...</span>
+<div class="steps" id="steps">
+  <button class="step active" data-panel="plan">1 &middot; Plan<small>Goals, stocks &amp; batch IDs &rarr; input sheet</small></button>
+  <button class="step" data-panel="prepare">2 &middot; Prepare<small>Stock solutions: how much to weigh</small></button>
+  <button class="step" data-panel="upload">3 &middot; Upload results<small>Zip folders or files from the lab</small></button>
+  <button class="step" data-panel="library">4 &middot; Library<small>Organize by type, polymer, pH, water, tags</small></button>
+  <button class="step" data-panel="analyze">5 &middot; Analyze<small>Phase maps, summary, ranking, dilution curves</small></button>
+  <button class="step" data-panel="data">6 &middot; Data &amp; Nexus<small>Traceability, cloud, modeling export</small></button>
+</div>
+
+<!-- ===================== 1. PLAN ===================== -->
+<section id="panel-plan" class="panel">
+  <div class="intro"><b>How it works:</b> state what you want to learn (concentration ranges) and what stocks you have; the app calculates every well&rsquo;s volume
+    (<code>volume = target % &times; well volume &divide; stock %</code>, water fills the rest), checks pipetting limits, and builds the workbook for the lab computer.
+    Paste each stock&rsquo;s <b>FIS / Nexus Batch ID</b> so every experiment is traceable. <b>Save the plan</b> so results link back to it.</div>
+  <div class="content">
+    <div>
+      <div class="card">
+        <h2>Saved plans</h2>
+        <p class="sub">Load a previous plan to repeat or adapt it.</p>
+        <div class="row"><div class="wide"><select id="plSaved"><option value="">(new plan)</option></select></div>
+          <button class="ghost" id="plLoad">Load</button><button class="ghost" id="plDelete">Delete</button></div>
+      </div>
+      <div class="card">
+        <h2>A &middot; Experiment</h2>
+        <div class="row">
+          <div class="wide"><span class="muted">Experiment name</span><input id="plName" placeholder="e.g. KG30M x 13/2 SLS-CAPB, 7 gpg"></div>
+          <div><span class="muted">Nexus worksheet (WS-&hellip;)</span><input id="plWs" placeholder="WS-20261116-00001"></div>
+        </div>
+        <div class="row">
+          <div><span class="muted">Well volume (&micro;L)</span><input id="plTotal" type="number" value="250" step="any"></div>
+          <div><span class="muted">Water hardness (gpg)</span><input id="plHard" type="number" value="7" step="any"></div>
+          <div><span class="muted">Water / buffer Batch ID (optional)</span><input id="plSW1id" autocomplete="off"></div>
+        </div>
+        <div class="row">
+          <div class="wide"><span class="muted">Experiment type (pick or type your own)</span><input id="plType" list="typeList" value="Auto-detect"></div>
+          <div><span class="muted">pH</span><input id="plPh" placeholder="e.g. 5.5"></div>
+          <div><span class="muted">Water type</span><input id="plWater" placeholder="e.g. 7 gpg, PTL water"></div>
+          <div class="wide"><span class="muted">Tags (comma-separated)</span><input id="plTags" placeholder="e.g. CAPB series, BC185"></div>
+        </div>
+        <datalist id="typeList"></datalist>
+        <span class="muted" style="margin-top:8px;">Notes / goal</span><textarea id="plNotes" rows="2" placeholder="What question is this experiment answering?"></textarea>
+
+        <div class="group">B &middot; Surfactant axis <span class="pill">rows of the map</span></div>
+        <div class="row">
+          <div class="wide"><span class="muted">Surfactant / blend name</span><input id="plSurfName" value="13/2 SLS/CAPB pH 5.5"></div>
+          <div><span class="muted">Min final %</span><input id="plSurfMin" type="number" value="0.14" step="any"></div>
+          <div><span class="muted">Max final %</span><input id="plSurfMax" type="number" value="5" step="any"></div>
+          <div><span class="muted">Levels</span><input id="plSurfN" type="number" value="16" min="1"></div>
+          <div><span class="muted">Spacing</span><select id="plSurfSp"><option>log</option><option>linear</option></select></div>
+        </div>
+        <div class="row">
+          <div><span class="muted">AS1 dilute stock %</span><input id="plAS1" type="number" value="7" step="any"></div>
+          <div class="wide"><span class="muted">AS1 Batch ID / FIS #</span><input id="plAS1id" placeholder="21715543 or B-20261116-01234" autocomplete="off"></div>
+          <div><span class="muted">AS2 concentrated stock %</span><input id="plAS2" type="number" value="15" step="any"></div>
+          <div class="wide"><span class="muted">AS2 Batch ID / FIS #</span><input id="plAS2id" placeholder="21720260 or B-20261116-01235" autocomplete="off"></div>
         </div>
 
-        <!-- Tab Navigation -->
-        <div class="tabs">
-            <button class="tab-button active" onclick="openTab(event, 'ingestTab')">📊 Data Ingestion</button>
-            <button class="tab-button" onclick="openTab(event, 'analysisTab')">🔬 Phase Analysis</button>
-            <button class="tab-button" onclick="openTab(event, 'queryTab')">🔍 Data Query</button>
-            <button class="tab-button" onclick="openTab(event, 'exportTab')">📤 Export Data</button>
+        <div class="group">C &middot; Polymer axis <span class="pill">columns of the map</span></div>
+        <div class="row">
+          <div class="wide"><span class="muted">Polymer name</span><input id="plPolyName" placeholder="e.g. KG30M"></div>
+          <div><span class="muted">Min final %</span><input id="plPolyMin" type="number" value="0.004" step="any"></div>
+          <div><span class="muted">Max final %</span><input id="plPolyMax" type="number" value="0.1" step="any"></div>
+          <div><span class="muted">Levels</span><input id="plPolyN" type="number" value="12" min="1"></div>
+          <div><span class="muted">Spacing</span><select id="plPolySp"><option>log</option><option>linear</option></select></div>
+        </div>
+        <div class="row">
+          <div><span class="muted">PS1 stock %</span><input id="plPS1" type="number" value="0.2" step="any"></div>
+          <div class="wide"><span class="muted">PS1 Batch ID</span><input id="plPS1id" autocomplete="off"></div>
+          <div><span class="muted">PS2 stock %</span><input id="plPS2" type="number" value="0.25" step="any"></div>
+          <div class="wide"><span class="muted">PS2 Batch ID</span><input id="plPS2id" autocomplete="off"></div>
         </div>
 
-        <!-- TAB 1: DATA INGESTION -->
-        <div id="ingestTab" class="tab-content active">
-            <section class="card">
-                <h2>Ingest New Experiment</h2>
-                
-                <form id="ingestForm" onsubmit="ingestExperiment(event)">
-                    <div class="form-group">
-                        <label for="excelFile">Excel Design File *</label>
-                        <input type="file" id="excelFile" accept=".xlsx,.xls" required 
-                               class="form-control" onchange="handleExcelUpload(this)">
-                        <small>Must contain 'Volumes' and 'Test Solutions' sheets</small>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="transmissionFiles">Transmission Data Files *</label>
-                        <input type="file" id="transmissionFiles" accept=".txt" multiple required 
-                               class="form-control" onchange="handleTransmissionUpload(this)">
-                        <small>Select all .txt transmission measurement files</small>
-                    </div>
-
-                    <div id="metadata" class="metadata-box" style="display:none;">
-                        <h3>Detected Metadata</h3>
-                        <div id="metadataContent"></div>
-                    </div>
-
-                    <button type="submit" class="btn btn-primary btn-large">
-                        Ingest Experiment
-                    </button>
-                </form>
-            </section>
-
-            <!-- Database Experiments List -->
-            <section class="card">
-                <h2>Database Contents</h2>
-                <div id="experimentsListIngest"></div>
-                <button onclick="checkDatabase()" class="btn btn-secondary">Refresh</button>
-            </section>
+        <div class="group">D &middot; Stock preparation</div>
+        <div class="row">
+          <div><span class="muted">Polymer parent solution %</span><input id="plParent" type="number" value="1.2" step="any"></div>
+          <div><span class="muted">Stock batch size (g)</span><input id="plBatchG" type="number" value="50" step="any"></div>
+          <div><span class="muted">Overage %</span><input id="plOver" type="number" value="20" step="any"></div>
         </div>
-
-        <!-- TAB 2: PHASE ANALYSIS -->
-        <div id="analysisTab" class="tab-content">
-            <section class="card">
-                <h2>Phase Diagram Visualization</h2>
-                
-                <div class="analysis-controls">
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="analysisExperiment">Select Experiment</label>
-                            <select id="analysisExperiment" class="form-control" onchange="loadTimepoints()">
-                                <option value="">-- Select Experiment --</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="analysisTimepoint">Select Timepoint</label>
-                            <select id="analysisTimepoint" class="form-control">
-                                <option value="">-- Select Timepoint --</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="phaseThreshold">Phase Threshold (%)</label>
-                            <input type="number" id="phaseThreshold" class="form-control" 
-                                   value="75.0" step="1.0" min="0" max="100">
-                            <small>Transmission threshold for phase boundary</small>
-                        </div>
-                    </div>
-
-                    <div class="button-group">
-                        <button onclick="generatePhaseDiagram()" class="btn btn-primary">
-                            Generate Phase Diagram
-                        </button>
-                        <button onclick="generateKineticAnalysis()" class="btn btn-primary">
-                            Kinetic Analysis
-                        </button>
-                    </div>
-                </div>
-
-                <div id="analysisLoading" class="loading-spinner" style="display:none;">
-                    <div class="spinner"></div>
-                    <p>Generating visualization...</p>
-                </div>
-
-                <div id="analysisResults" class="analysis-results" style="display:none;">
-                   <h3 id="analysisResultsTitle"></h3>
-                    <img id="analysisImage" src="" alt="Analysis Result" class="analysis-image">
-                    <button onclick="downloadImage()" class="btn btn-secondary">Download Image</button>
-                </div>
-            </section>
-
-            <!-- Absorbance vs Surfactant Concentration Analysis -->
-            <section class="card">
-                <h2>Absorbance vs Surfactant Concentration</h2>
-                
-                <div class="info-box">
-                    <p><strong>ℹ Analysis Info:</strong> Converts transmission to absorbance (A = 2 - log₁₀(T%)), 
-                    then sums absorbance across all polymer concentrations for each surfactant level. 
-                    You can overlay multiple timepoints for comparison.</p>
-                </div>
-
-                <div class="analysis-controls">
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="absorbanceExperiment">Select Experiment</label>
-                            <select id="absorbanceExperiment" class="form-control" onchange="loadAbsorbanceTimepoints()">
-                                <option value="">-- Select Experiment --</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="absorbanceTimepoint">Select Timepoint</label>
-                            <select id="absorbanceTimepoint" class="form-control">
-                                <option value="">-- Select Timepoint --</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="button-group">
-                        <button onclick="addAbsorbanceCurve()" class="btn btn-primary">
-                            Add Curve to Plot
-                        </button>
-                        <button onclick="clearAbsorbancePlot()" class="btn btn-secondary">
-                            Clear Plot
-                        </button>
-                    </div>
-                </div>
-
-                <div id="absorbanceLoading" class="loading-spinner" style="display:none;">
-                    <div class="spinner"></div>
-                    <p>Generating absorbance plot...</p>
-                </div>
-
-                <div id="absorbanceResults" class="analysis-results" style="display:none;">
-                    <h3>Total Absorbance vs Surfactant Concentration</h3>
-                    <img id="absorbanceImage" src="" alt="Absorbance Plot" class="analysis-image">
-                    <button onclick="downloadAbsorbanceImage()" class="btn btn-secondary">Download Image</button>
-                </div>
-            </section>
-
-            <!-- Absorbance Over Time Heatmap -->
-            <section class="card">
-                <h2>Absorbance Evolution Heatmap</h2>
-                
-                <div class="info-box">
-                    <p><strong>ℹ Analysis Info:</strong> Heatmap showing how total absorbance evolves over time. X-axis: Surfactant concentration, Y-axis: Time, Color intensity: Total absorbance (summed across polymer levels).</p>
-                </div>
-
-                <div class="analysis-controls">
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="absorbance3dExperiment">Select Experiment</label>
-                            <select id="absorbance3dExperiment" class="form-control">
-                                <option value="">-- Select Experiment --</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="button-group">
-                        <button onclick="generate3dAbsorbancePlot()" class="btn btn-primary">
-                            Generate Heatmap
-                        </button>
-                    </div>
-                </div>
-
-                <div id="absorbance3dLoading" class="loading-spinner" style="display:none;">
-                    <div class="spinner"></div>
-                    <p>Generating heatmap...</p>
-                </div>
-
-                <div id="absorbance3dResults" class="analysis-results" style="display:none;">
-                    <h3>Absorbance Heatmap</h3>
-                    <img id="absorbance3dImage" src="" alt="Absorbance Heatmap" class="analysis-image">
-                    <button onclick="downloadAbsorbance3dImage()" class="btn btn-secondary">Download Image</button>
-                </div>
-            </section>
-
-            <!-- Dilution (%T) Curve Analogues -->
-            <section class="card">
-                <h2>Dilution (%T) Curve Analogues</h2>
-
-                <div class="info-box">
-                    <p><strong>&#x1F4C8; Analysis Info:</strong> Replicates the classical shampoo %T dilution curve.
-                    Each curve traces a fixed surfactant:polymer weight ratio through the interpolated phase diagram,
-                    from concentrated (left) to dilute (right). Curves are extracted from the GP-interpolated surface
-                    at the selected timepoint. Four ratios spanning the typical conditioning-shampoo range (8:1&ndash;15:1)
-                    are available; deselect any that fall outside the measured composition grid.</p>
-                </div>
-
-                <div class="analysis-controls">
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="dilutionExperiment">Select Experiment</label>
-                            <select id="dilutionExperiment" class="form-control" onchange="loadDilutionTimepoints()">
-                                <option value="">-- Select Experiment --</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="dilutionTimepoint">Select Timepoint</label>
-                            <select id="dilutionTimepoint" class="form-control">
-                                <option value="">-- Select Timepoint --</option>
-                            </select>
-                        </div>
-
-                    </div>
-
-                    <div class="form-group">
-                        <label>Surfactant:Polymer Ratios to Show</label>
-                        <div class="form-row" style="gap:1rem;flex-wrap:wrap;">
-                            <label><input type="checkbox" id="ratio_8" value="8" checked> 8:1</label>
-                            <label><input type="checkbox" id="ratio_10" value="10" checked> 10:1</label>
-                            <label><input type="checkbox" id="ratio_12" value="12" checked> 12:1</label>
-                            <label><input type="checkbox" id="ratio_15" value="15" checked> 15:1</label>
-                        </div>
-                    </div>
-
-                    <div class="button-group">
-                        <button onclick="generateDilutionCurves()" class="btn btn-primary">
-                            Generate Dilution Curves
-                        </button>
-                    </div>
-                </div>
-
-                <div id="dilutionLoading" class="loading-spinner" style="display:none;">
-                    <div class="spinner"></div>
-                    <p>Fitting interpolator and sampling ratio curves&hellip;</p>
-                </div>
-
-                <div id="dilutionResults" class="analysis-results" style="display:none;">
-                    <h3 id="dilutionResultsTitle">Dilution (%T) Curve Analogues</h3>
-                    <img id="dilutionImage" src="" alt="Dilution Curves" class="analysis-image">
-                    <button onclick="downloadDilutionImage()" class="btn btn-secondary">Download Image</button>
-                </div>
-            </section>
+        <div class="row" style="margin-top:14px;">
+          <button class="primary" id="plCalc">Calculate</button>
+          <button class="ghost" id="plSave" disabled>Save plan</button>
+          <button class="ghost" id="plXlsx" disabled>Download input sheet (.xlsx)</button>
+          <button class="ghost" id="plCsv" disabled>Design (.csv)</button>
+          <button class="ghost" id="plToPrep">Prepare these stocks &rarr;</button>
         </div>
-
-        <!-- TAB 3: DATA QUERY -->
-        <div id="queryTab" class="tab-content">
-            <section class="card">
-                <h2>Query Experiment Data</h2>
-                
-                <form id="queryForm" onsubmit="queryData(event)">
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="queryExperimentId">Experiment ID</label>
-                            <input type="text" id="queryExperimentId" 
-                                   placeholder="Leave empty for all" class="form-control">
-                        </div>
-
-                        <div class="form-group">
-                            <label for="querySurfactant">Surfactant</label>
-                            <input type="text" id="querySurfactant" 
-                                   placeholder="e.g., Rhamnolipid" class="form-control">
-                        </div>
-
-                        <div class="form-group">
-                            <label for="queryPolymer">Polymer</label>
-                            <input type="text" id="queryPolymer" 
-                                   placeholder="e.g., Excel" class="form-control">
-                        </div>
-                    </div>
-
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="queryMinTimepoint">Min Timepoint (minutes)</label>
-                            <input type="number" id="queryMinTimepoint" step="0.1" 
-                                   placeholder="e.g., 10.0 for equilibrium" class="form-control">
-                        </div>
-
-                        <div class="form-group">
-                            <label for="queryWaterHardness">Water Hardness (gpg)</label>
-                            <input type="number" id="queryWaterHardness" step="0.1" 
-                                   placeholder="Leave empty for all" class="form-control">
-                        </div>
-                    </div>
-
-                    <button type="submit" class="btn btn-primary">Query Data</button>
-                </form>
-
-                <div id="queryResults" style="display:none;">
-                    <h3>Query Results</h3>
-                    <div id="queryResultsContent"></div>
-                </div>
-            </section>
-        </div>
-
-        <!-- TAB 4: DATA EXPORT -->
-        <div id="exportTab" class="tab-content">
-            <section class="card">
-                <h2>Export Data for Modeling</h2>
-                
-                <div class="info-box">
-                    <p><strong>Export Options:</strong> Download data in various formats optimized for different workflows.</p>
-                </div>
-
-                <!-- Data Summary -->
-                <div id="exportSummary" class="summary-box" style="margin-bottom: 20px;">
-                    <h3>Data Summary</h3>
-                    <div id="exportSummaryContent">Loading...</div>
-                </div>
-
-                <!-- Standard Export -->
-                <div class="export-section">
-                    <h3>Standard Export</h3>
-                    <p>Export raw data with optional derived columns (absorbance, log concentrations, etc.)</p>
-                    
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="exportFormat">Export Format</label>
-                            <select id="exportFormat" class="form-control">
-                                <option value="csv" selected>CSV (Universal)</option>
-                                <option value="excel">Excel (.xlsx with Summary)</option>
-                                <option value="json">JSON (API-friendly)</option>
-                                <option value="parquet">Parquet (Fast ML loading)</option>
-                            </select>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="exportDerived">Include Derived Columns</label>
-                            <select id="exportDerived" class="form-control">
-                                <option value="true" selected>Yes - Add absorbance, log conc., ratios</option>
-                                <option value="false">No - Raw data only</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- Filters -->
-                    <details style="margin-bottom: 15px;">
-                        <summary style="cursor: pointer; font-weight: bold; margin-bottom: 10px;">
-                            🔧 Filter Options (click to expand)
-                        </summary>
-                        
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label for="exportSurfactant">Filter by Surfactant</label>
-                                <select id="exportSurfactant" class="form-control" multiple style="height: 80px;">
-                                </select>
-                                <small>Ctrl+click to select multiple. Leave empty for all.</small>
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="exportPolymer">Filter by Polymer</label>
-                                <select id="exportPolymer" class="form-control" multiple style="height: 80px;">
-                                </select>
-                                <small>Ctrl+click to select multiple. Leave empty for all.</small>
-                            </div>
-                        </div>
-                        
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label for="exportMinTime">Min Timepoint (minutes)</label>
-                                <input type="number" id="exportMinTime" class="form-control" step="0.1" placeholder="Leave empty for all">
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="exportMaxTime">Max Timepoint (minutes)</label>
-                                <input type="number" id="exportMaxTime" class="form-control" step="0.1" placeholder="Leave empty for all">
-                            </div>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="exportExperiments">Filter by Experiments</label>
-                            <select id="exportExperiments" class="form-control" multiple style="height: 100px;">
-                            </select>
-                            <small>Ctrl+click to select multiple. Leave empty for all.</small>
-                        </div>
-                    </details>
-
-                    <button onclick="downloadExport()" class="btn btn-primary">
-                        📥 Download Export
-                    </button>
-                </div>
-
-                <!-- ML-Ready Export -->
-                <div class="export-section" style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #444;">
-                    <h3>🤖 ML-Ready Export</h3>
-                    <p>Export pre-processed feature matrix (X) and target vector (y) ready for scikit-learn. Includes example Python script.</p>
-                    
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="mlTarget">Target Variable</label>
-                            <select id="mlTarget" class="form-control">
-                                <option value="transmission_pct" selected>Transmission % (Regression)</option>
-                                <option value="absorbance">Absorbance (Regression)</option>
-                                <option value="phase_binary">Phase Binary: Clear vs Turbid (Classification)</option>
-                            </select>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="mlTimeFilter">Time Filter</label>
-                            <select id="mlTimeFilter" class="form-control">
-                                <option value="equilibrium" selected>Equilibrium (Max timepoint per experiment)</option>
-                                <option value="all">All Timepoints</option>
-                                <option value="60">60 minutes only</option>
-                                <option value="30">30 minutes only</option>
-                                <option value="10">10 minutes only</option>
-                            </select>
-                        </div>
-                    </div>
-                    
-                    <div class="info-box" style="background: #1a2a1a; border-left-color: #4a9;">
-                        <p><strong>📦 Includes:</strong></p>
-                        <ul style="margin: 5px 0; padding-left: 20px;">
-                            <li><code>X_features.csv</code> - Feature matrix with numerical and one-hot encoded features</li>
-                            <li><code>y_target.csv</code> - Target variable with experiment IDs</li>
-                            <li><code>metadata.json</code> - Feature names, sample counts, export details</li>
-                            <li><code>example_usage.py</code> - Ready-to-run scikit-learn example</li>
-                        </ul>
-                    </div>
-
-                    <button onclick="downloadMLExport()" class="btn btn-success" style="background: #2a7a4a;">
-                        🚀 Download ML-Ready Package (.zip)
-                    </button>
-                </div>
-            </section>
-        </div>
-
-        <!-- Log Section -->
-        <section class="card">
-            <h2>Activity Log</h2>
-            <div id="logBox" class="log-box"></div>
-            <button onclick="clearLog()" class="btn btn-secondary">Clear Log</button>
-        </section>
+        <div class="msg" id="plMsg"></div>
+      </div>
+      <details class="card">
+        <summary style="cursor:pointer;font-weight:700;color:var(--blue);">Surfactant blend calculator (e.g. 13% SLS + 2% CAPB)</summary>
+        <div class="row"><div><span class="muted">Component 1</span><input id="blN1" value="SLS"></div><div><span class="muted">Raw active %</span><input id="blR1" type="number" value="26" step="any"></div><div><span class="muted">Target active %</span><input id="blT1" type="number" value="13" step="any"></div></div>
+        <div class="row"><div><span class="muted">Component 2</span><input id="blN2" value="CAPB"></div><div><span class="muted">Raw active %</span><input id="blR2" type="number" value="30" step="any"></div><div><span class="muted">Target active %</span><input id="blT2" type="number" value="2" step="any"></div><div><span class="muted">Batch (g)</span><input id="blG" type="number" value="100" step="any"></div></div>
+        <div class="row"><button class="primary" id="blBtn">Calculate blend</button></div><div class="msg" id="blMsg"></div>
+      </details>
     </div>
+    <div>
+      <div class="card" id="plResult"><h2>Plan results</h2><p class="sub">Press <b>Calculate</b> to see volumes, checks, and what to prepare.</p></div>
+    </div>
+  </div>
+</section>
 
-    <script>
-        // Check database and load experiments on page load
-        window.onload = function() {
-            checkDatabase();
-            loadAnalysisExperiments();
-            loadExportSummary();
-        };
+<!-- ===================== 2. PREPARE ===================== -->
+<section id="panel-prepare" class="panel" hidden>
+  <div class="intro"><b>How it works:</b> list the stock solutions you need (for example a 15% active surfactant, a 7.5% dilution of it, a 1.2% polymer solution and its 0.2% and 0.25% dilutions),
+    say how much of each the experiment uses, and the sheet works out what to weigh. Parent stocks are sized to also cover what their dilutions take from them.
+    <b>Weigh first:</b> in the results, type only the grams of stock you actually weighed and leave water blank: the sheet tells you the exact water to add so the target % is hit exactly (like your Polymer Dilution Calculator).
+    Type both weights instead to get the real % of a solution already made. Weights are in grams (w/w).</div>
+  <div class="content">
+    <div id="psEditor">
+      <div class="card">
+        <h2>Saved preparation sheets</h2>
+        <div class="row"><div class="wide"><select id="psSaved"><option value="">(new sheet)</option></select></div>
+          <button class="ghost" id="psLoad">Load</button><button class="ghost" id="psDelete">Delete</button></div>
+        <div class="row" style="margin-top:10px;">
+          <button class="ghost" id="psFromPlan">Start from the Plan tab</button>
+          <div><span class="muted">As-received active % of the surfactant (for &ldquo;Start from plan&rdquo;)</span><input id="psRawPct" type="number" value="100" step="any"></div>
+          <button class="ghost" id="psExample">Start from an example</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Sheet</h2>
+        <div class="row">
+          <div class="wide"><span class="muted">Name</span><input id="psName" placeholder="e.g. KG30M x 13/2 SLS-CAPB stocks"></div>
+          <div><span class="muted">Overage %</span><input id="psOver" type="number" value="20" step="any"></div>
+          <div><span class="muted">Linked plan ID (optional)</span><input id="psPlan" placeholder="PLAN-..."></div>
+        </div>
+        <div id="psStocks"></div>
+        <div class="row" style="margin-top:12px;"><button class="ghost" id="psAddRaw">+ Stock from raw materials</button><button class="ghost" id="psAddDil">+ Dilution of another stock</button></div>
+        <span class="muted" style="margin-top:10px;">Notes</span><textarea id="psNotes" rows="2" placeholder="Water used, mixing time, storage, anything to remember"></textarea>
+        <div class="row" style="margin-top:12px;"><button class="primary" id="psSave">Save sheet</button><button class="ghost" id="psToPlan">Send % &amp; batch IDs to the Plan tab</button><button class="ghost" id="psNexus">Nexus / FIS records (.csv)</button><button class="ghost" id="psCsv">Weighing sheet (.csv)</button><button class="ghost" id="psPrint">Print</button></div>
+        <div class="msg" id="psMsg"></div>
+      </div>
+    </div>
+    <div>
+      <div class="card" id="psResult"><h2>What to weigh</h2><p class="sub">Add stocks on the left; the amounts appear here.</p></div>
+    </div>
+  </div>
+</section>
 
-        function log(message, type = 'info') {
-            const logBox = document.getElementById('logBox');
-            const timestamp = new Date().toLocaleTimeString();
-            const entry = document.createElement('div');
-            entry.className = `log-entry log-${type}`;
-            entry.textContent = `[${timestamp}] ${message}`;
-            logBox.appendChild(entry);
-            logBox.scrollTop = logBox.scrollHeight;
-        }
+<!-- ===================== 2. UPLOAD ===================== -->
+<section id="panel-upload" class="panel" hidden>
+  <div class="intro"><b>After the run:</b> drop in whatever came off the lab computer &mdash; a <b>.zip folder</b>, the plate-reader <code>.txt</code> files, and/or the <b>Excel sheet</b> that was run.
+    The site unpacks zips, groups the files into experiments, and works out whether each one is new or adds reads to an experiment you already have. You review it, then ingest.</div>
+  <div class="content one">
+    <div class="card">
+      <h2>1 &middot; Add files</h2>
+      <div id="upDrop" class="drop">Drag a <b>.zip</b>, <code>.txt</code> reads or the <code>.xlsx</code> sheet here &mdash; or choose them below</div>
+      <input type="file" id="upFiles" multiple accept=".zip,.txt,.xlsx,.xlsm">
+      <div class="row"><button class="primary" id="upScan">Read files</button></div>
+      <div class="msg" id="upMsg"></div>
+    </div>
+    <div class="card" id="upReview" hidden>
+      <h2>2 &middot; Review &amp; ingest</h2>
+      <p class="sub">Check where each group of reads belongs. Reads at the same time as ones already stored replace them; new times are added. The sheet that was run is
+        kept with the experiment, so later reads can be added without the Excel file.</p>
+      <div id="upGroups"></div><div class="stat" id="upNotes" style="margin-top:8px;"></div>
+      <div class="row" style="margin-top:12px;"><button class="primary" id="upGo">Ingest all</button></div>
+      <div id="upResult"></div>
+    </div>
+  </div>
+</section>
 
-        function clearLog() {
-            document.getElementById('logBox').innerHTML = '';
-        }
+<!-- ===================== 3. LIBRARY ===================== -->
+<section id="panel-library" class="panel" hidden>
+  <div class="intro"><b>Library:</b> every experiment, organized by what was run. Search and filter, group by type, surfactant, polymer, pH or water, then tick experiments to set their
+    <b>type, pH, water or tags</b> in bulk. Values are detected automatically from the data; anything you set overrides the detected value.</div>
+  <div class="content one">
+    <div class="card"><div id="libBrowser"></div></div>
+    <div class="card">
+      <h2>Edit selected <span class="pill" id="libCount">none selected</span></h2>
+      <p class="sub">Tick rows above (or click one). Leave a field blank to keep it as is. New experiment types are fine &mdash; e.g. <i>Surfactant + carbomer + polymer</i>.</p>
+      <div class="row">
+        <div class="wide"><span class="muted">Experiment type</span><input id="libType" list="typeList" placeholder="pick or type"></div>
+        <div><span class="muted">pH</span><input id="libPh" placeholder="e.g. 5.5"></div>
+        <div><span class="muted">Water type</span><input id="libWater" placeholder="e.g. PTL water"></div>
+      </div>
+      <div class="row">
+        <div class="wide"><span class="muted">Add tags (comma-separated)</span><input id="libAdd" placeholder="e.g. CAPB series"></div>
+        <div class="wide"><span class="muted">Remove tags</span><input id="libRemove"></div>
+      </div>
+      <div class="row"><button class="primary" id="libApply">Apply to selected</button><button class="ghost" id="libReset">Reset type / pH / water to auto-detect</button></div>
+      <div class="row" style="margin-top:10px;"><div class="wide"><span class="muted">Rename the single selected experiment</span><input id="libRename"></div><button class="ghost" id="libRenameGo">Rename</button></div>
+      <div class="msg" id="libMsg"></div>
+    </div>
+  </div>
+</section>
 
-        // Tab switching
-        function openTab(evt, tabName) {
-            const tabContents = document.getElementsByClassName('tab-content');
-            for (let i = 0; i < tabContents.length; i++) {
-                tabContents[i].classList.remove('active');
-            }
-            
-            const tabButtons = document.getElementsByClassName('tab-button');
-            for (let i = 0; i < tabButtons.length; i++) {
-                tabButtons[i].classList.remove('active');
-            }
-            
-            document.getElementById(tabName).classList.add('active');
-            evt.currentTarget.classList.add('active');
-        }
+<!-- ===================== 4. ANALYZE ===================== -->
+<section id="panel-analyze" class="panel" hidden>
+  <div class="intro"><b>Analyze:</b> tick the experiments to look at, choose which two factors go on the map axes (surfactant, co-surfactant, polymer, salt, pH &mdash; whatever was varied),
+    and build a report: a plain-language summary, phase maps with the clear/turbid line, a ranking table, dilution-curve analogues and kinetics.</div>
+  <div class="content one">
+    <div class="card"><h2>1 &middot; Pick experiments</h2>
+      <p class="sub">Search or filter, then tick the experiments to compare (or click a single row). Tick several to get side-by-side maps and a ranking.</p>
+      <div id="anBrowser"></div></div>
+    <div class="card">
+      <h2>2 &middot; Choose what to show</h2>
+      <div class="stat">Selected: <b id="anSel">none &mdash; tick or click rows above</b></div>
+      <div class="row">
+        <div><span class="muted">Map x-axis</span><select id="anX"></select></div>
+        <div><span class="muted">Map y-axis</span><select id="anY"></select></div>
+        <div><span class="muted">Show each map at</span><select id="anWhen"><option value="equilibrium">its t95 read (equilibrium)</option><option value="last">its last read</option><option value="cutoff">a common time (cutoff below)</option></select></div>
+        <div><span class="muted">Group results by</span><select id="anGroup"></select></div>
+      </div>
+      <div class="row">
+        <div><span class="muted">Clear above (%T)</span><input id="anThr" type="number" value="75" step="any"></div>
+        <div><span class="muted">Common cutoff (min)</span><input id="anCut" type="number" value="46" step="any"></div>
+        <div class="wide"><span class="muted">Dilution-curve ratios x : y (optional, e.g. 25, 50, 100)</span><input id="anRatios" placeholder="blank = chosen automatically"></div>
+        <div class="wide"><span class="muted">Figure title (optional)</span><input id="anTitle" placeholder="blank = default title"></div>
+      </div>
+      <div class="row"><button class="primary" id="anBuild">Build report</button></div>
+      <div class="msg" id="anMsg"></div>
+    </div>
+    <div id="anReport"></div>
+  </div>
+</section>
 
-        async function checkDatabase() {
-            try {
-                // Add timestamp to prevent caching
-                const response = await fetch('/api/check_database?_=' + new Date().getTime());
-                const data = await response.json();
-                
-                const statusBar = document.getElementById('dbStatusBar');
-                const statusText = document.getElementById('dbStatusText');
-                
-                if (data.exists) {
-                    statusBar.className = 'db-status-bar db-status-success';
-                    statusText.textContent = `✓ Database Active: ${data.row_count} measurements from ${data.experiment_count} experiments | Path: ${data.db_path}`;
-                    
-                    // Update experiments list in ingest tab
-                    const experimentsDiv = document.getElementById('experimentsListIngest');
-                    if (data.experiments && data.experiments.length > 0) {
-                        experimentsDiv.innerHTML = `
-                            <div class="experiment-list">
-                                <h4>Recent Experiments:</h4>
-                                <ul>
-                                    ${data.experiments.map(exp => `
-                                        <li>
-                                            <div style="display: flex; justify-content: space-between; align-items: center;">
-                                                <div>
-                                                    <strong>${exp.id}</strong> - ${exp.name}
-                                                    <br><small>${exp.measurements} measurements | ${exp.water_hardness !== null && exp.water_hardness !== undefined ? exp.water_hardness + ' gpg' : 'No hardness data'}</small>
-                                                </div>
-                                                <button onclick="deleteExperiment('${exp.id}', '${exp.name}')" class="btn btn-danger" style="margin-left: 10px; padding: 5px 10px; font-size: 12px;">Delete</button>
-                                            </div>
-                                        </li>
-                                    `).join('')}
-                                </ul>
-                            </div>
-                        `;
-                    }
-                    
-                    log('✓ Database connected', 'success');
-                } else {
-                    statusBar.className = 'db-status-bar db-status-warning';
-                    statusText.textContent = `⚠ Database not found at: ${data.db_path}`;
-                    log('⚠ Database not found', 'warning');
-                }
-            } catch (error) {
-                const statusBar = document.getElementById('dbStatusBar');
-                const statusText = document.getElementById('dbStatusText');
-                statusBar.className = 'db-status-bar db-status-error';
-                statusText.textContent = '✗ Error connecting to database';
-                log('✗ Error checking database: ' + error, 'error');
-            }
-        }
+<!-- ===================== 4. DATA & NEXUS ===================== -->
+<section id="panel-data" class="panel" hidden>
+  <div class="intro"><b>Traceability:</b> every experiment keeps its stock batch IDs, Nexus worksheet and plan. Verify the IDs exist in Nexus, save to shared cloud storage, and export the
+    modeling dataset (one row per well &times; timepoint, with design variables and outcomes) for Bayesian modeling.</div>
+  <div class="content">
+    <div>
+      <div class="card">
+        <h2>Experiment traceability</h2>
+        <div class="row"><div class="wide"><select id="dtExp"></select></div></div>
+        <div id="dtInfo" style="margin-top:10px;"><span class="muted">Select an experiment.</span></div>
+        <div class="row"><div><span class="muted">Link / change Nexus worksheet</span><input id="dtWs" placeholder="WS-&hellip;"></div>
+          <button class="ghost" id="dtWsSave">Save link</button><button class="primary" id="dtVerify">Verify in Nexus</button></div>
+        <div class="msg" id="dtMsg"></div><div id="dtVerifyOut"></div>
+      </div>
+      <div class="card">
+        <h2>Modeling dataset <span class="pill">Bayesian modeling</span></h2>
+        <p class="sub">Tidy CSV: experiment, plan, worksheet, well, final surfactant/polymer %, volumes, stock % and batch IDs, timepoint, %T, absorbance and a precipitated flag.</p>
+        <div class="row"><div><span class="muted">Precipitated if %T below</span><input id="mdThr" type="number" value="75" step="any"></div></div>
+        <div class="scroll" id="mdList" style="margin-top:8px;"></div>
+        <div class="row"><button class="primary" id="mdGo">Download dataset (.csv)</button><button class="ghost" id="mdAll">Select all</button></div>
+        <div class="msg" id="mdMsg"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Cloud storage <span class="pill">Azure Blob</span></h2>
+      <p class="sub">Shared, queryable copy of phase-diagram measurements (<code>PhaseDiagramMeasurements.csv</code> + manifest with worksheet &amp; plan IDs).</p>
+      <div class="msg" id="clStatus">Checking&hellip;</div>
+      <div id="clBody" style="display:none;">
+        <div class="row"><div class="wide"><select id="clExp"></select></div><button class="primary" id="clUp">Save to cloud</button><button class="ghost" id="clView">View</button><button class="ghost" id="clDl">Download Excel</button></div>
+        <div class="msg" id="clMsg"></div><div class="scroll" id="clPrev"></div><div class="scroll" id="clList" style="margin-top:8px;"></div>
+      </div>
+    </div>
+  </div>
+</section>
 
-        // === INGEST TAB FUNCTIONS ===
-        
-        async function handleExcelUpload(input) {
-            if (!input.files || input.files.length === 0) return;
-            
-            const file = input.files[0];
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('file_type', 'excel');
-            
-            log('Analyzing Excel file...', 'info');
-            
-            try {
-                const response = await fetch('/api/extract_metadata', {
-                    method: 'POST',
-                    body: formData
-                });
-                const result = await response.json();
-                
-                if (result.success) {
-                    const data = result.data;
-                    
-                    const metadataBox = document.getElementById('metadata');
-                    const metadataContent = document.getElementById('metadataContent');
-                    
-                    metadataContent.innerHTML = `
-                        <p><strong>📄 Filename:</strong> ${data.filename}</p>
-                        <p><strong>💧 Water Hardness (auto-detected):</strong> ${data.water_hardness} gpg</p>
-                        ${data.surfactant ? `<p><strong>🧪 Surfactant:</strong> ${data.surfactant}</p>` : ''}
-                        ${data.polymer ? `<p><strong>🧬 Polymer:</strong> ${data.polymer}</p>` : ''}
-                        ${data.surfactant && data.polymer ? `<p><strong>🆔 Experiment Name (will be auto-generated):</strong> ${data.surfactant}-${data.polymer} (${data.water_hardness}gpg)</p>` : ''}
-                    `;
-                    
-                    metadataBox.style.display = 'block';
-                    log('✓ Metadata extracted - ready for ingestion', 'success');
-                }
-            } catch (error) {
-                log('⚠ Could not extract metadata: ' + error, 'warning');
-            }
-        }
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const num = (x, d = 2) => (x == null || isNaN(x)) ? '' : Number(x).toFixed(d);
+async function api(url, body, method) {
+  const opt = body === undefined ? {} : { method: method || 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const res = await fetch(url, opt);
+  try { return await res.json(); } catch (e) { return { ok: false, error: 'Server error (' + res.status + ').' }; }
+}
+function say(el, text, kind) { el.className = 'msg' + (kind ? ' ' + kind : ''); el.textContent = text; }
+async function download(url, body, msgEl, fallback) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) { let e = 'Download failed.'; try { e = (await res.json()).error || e; } catch (x) {} say(msgEl, e, 'err'); return; }
+  saveBlob(await res.blob(), (/filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') || '') || [])[1] || fallback);
+}
+function saveBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); URL.revokeObjectURL(a.href); }
+function showImage(el, b64, name) {
+  el.innerHTML = `<img class="plot" src="data:image/png;base64,${b64}" alt="plot"><div class="row"><button class="ghost">Download PNG</button></div>`;
+  el.querySelector('button').onclick = () => { const a = document.createElement('a'); a.href = 'data:image/png;base64,' + b64; a.download = name; a.click(); };
+}
 
-        function handleTransmissionUpload(input) {
-            if (!input.files || input.files.length === 0) return;
-            log(`✓ Selected ${input.files.length} transmission files`, 'success');
-        }
+/* ---------- navigation ---------- */
+function show(panel) {
+  document.querySelectorAll('.step').forEach(b => b.classList.toggle('active', b.dataset.panel === panel));
+  document.querySelectorAll('.panel').forEach(p => p.hidden = p.id !== 'panel-' + panel);
+  if (panel === 'upload') loadPlans();
+  if (panel === 'prepare') psLoadSaved();
+  if (panel === 'data') { clRefresh(); dtSelect(); }
+}
+document.querySelectorAll('.step').forEach(b => b.addEventListener('click', () => show(b.dataset.panel)));
 
-        async function ingestExperiment(event) {
-            event.preventDefault();
-            
-            const form = document.getElementById('ingestForm');
-            const formData = new FormData();
-            
-            const excelFile = document.getElementById('excelFile').files[0];
-            const transmissionFiles = document.getElementById('transmissionFiles').files;
-            
-            formData.append('excel_file', excelFile);
-            for (let i = 0; i < transmissionFiles.length; i++) {
-                formData.append('transmission_files', transmissionFiles[i]);
-            }
-            
-            log('Starting experiment ingestion...', 'info');
-            
-            try {
-                const response = await fetch('/api/ingest_experiment', {
-                    method: 'POST',
-                    body: formData
-                });
-                
-                const result = await response.json();
-                
-                if (result.success) {
-                    log('✓ ' + result.message, 'success');
-                    form.reset();
-                    document.getElementById('metadata').style.display = 'none';
-                    checkDatabase();
-                    loadAnalysisExperiments();
-                } else {
-                    log('✗ Error: ' + result.error, 'error');
-                    if (result.traceback) {
-                        console.error(result.traceback);
-                    }
-                }
-            } catch (error) {
-                log('✗ Ingestion failed: ' + error, 'error');
-            }
-        }
+/* ---------- 2. prepare stock solutions ---------- */
+let PS = { prep_id: '', stocks: [] }, psTimer = null, psSeq = 0;
+const psId = () => { let id; do { id = 'S' + (++psSeq); } while (PS.stocks.some(s => s.id === id)); return id; };
+const g3 = (x) => x == null ? '' : (Math.abs(x) < 1 ? Number(x).toFixed(4) : Number(x).toFixed(3));
+function psRaw(name, rawPct, target, need, unit) { return { id: psId(), name, kind: 'raw', components: [{ name: 'Raw material', raw_active_pct: rawPct, target_pct: target }], needed: need, unit: unit || 'mL', density: 1, batch_id: '', note: '', actual: {} }; }
+function psDil(name, parent, target, need, unit) { return { id: psId(), name, kind: 'dilute', parent, target_pct: target, needed: need, unit: unit || 'mL', density: 1, batch_id: '', note: '', actual: {} }; }
+function psExample() {
+  PS = { prep_id: '', stocks: [] }; psSeq = 0;
+  const a = psRaw('15% active surfactant', 30, 15, 100); a.components[0].name = 'Surfactant (as received)';
+  const b = psDil('7.5% dilution of the surfactant stock', a.id, 7.5, 60);
+  const c = psRaw('1.2% polymer solution', 100, 1.2, 0); c.components[0].name = 'Polymer powder';
+  const d = psDil('0.2% polymer', c.id, 0.2, 40), e = psDil('0.25% polymer', c.id, 0.25, 40);
+  PS.stocks = [a, b, c, d, e]; $('psName').value = 'Example'; psRender();
+}
+function psSpec() {
+  return { name: $('psName').value, overage_pct: $('psOver').value, plan_id: $('psPlan').value, stocks: PS.stocks.map(s => {
+    const o = { id: s.id, name: s.name, kind: s.kind, density: s.density, batch_id: s.batch_id, note: s.note, role: s.role || '', actual: s.actual || {} };
+    o[s.unit === 'g' ? 'needed_g' : 'needed_mL'] = s.needed;
+    if (s.kind === 'dilute') { o.parent = s.parent; o.target_pct = s.target_pct; } else o.components = s.components;
+    return o; }) };
+}
+function psFromSpec(sp) {
+  $('psName').value = sp.name || ''; $('psOver').value = sp.overage_pct == null ? 20 : sp.overage_pct; $('psPlan').value = sp.plan_id || '';
+  PS.stocks = (sp.stocks || []).map(s => ({ id: s.id, name: s.name, kind: s.kind, parent: s.parent || '', target_pct: s.target_pct, components: s.components || [],
+    needed: s.needed_g != null ? s.needed_g : (s.needed_mL || 0), unit: s.needed_g != null ? 'g' : 'mL', density: s.density || 1, batch_id: s.batch_id || '', note: s.note || '', role: s.role || '', actual: s.actual || {} }));
+  psSeq = PS.stocks.length; psRender();
+}
+function psRender() {
+  $('psStocks').innerHTML = PS.stocks.map((s, i) => {
+    const parents = PS.stocks.filter(p => p.id !== s.id).map(p => `<option value="${esc(p.id)}" ${p.id === s.parent ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+    const body = s.kind === 'dilute'
+      ? `<div class="row"><div class="wide"><span class="muted">Diluted from</span><select data-i="${i}" data-f="parent"><option value="">(pick a stock)</option>${parents}</select></div>
+           <div><span class="muted">Target %</span><input type="number" step="any" data-i="${i}" data-f="target_pct" value="${esc(s.target_pct)}"></div></div>`
+      : s.components.map((c, k) => `<div class="row"><div class="wide"><span class="muted">${k ? 'Raw material' : 'Raw material (as received)'}</span><input data-i="${i}" data-c="${k}" data-f="name" value="${esc(c.name)}"></div>
+           <div><span class="muted">Its batch ID</span><input data-i="${i}" data-c="${k}" data-f="batch_id" value="${esc(c.batch_id || '')}"></div>
+           <div><span class="muted">Its active %</span><input type="number" step="any" data-i="${i}" data-c="${k}" data-f="raw_active_pct" value="${esc(c.raw_active_pct)}"></div>
+           <div><span class="muted">Target active % in stock</span><input type="number" step="any" data-i="${i}" data-c="${k}" data-f="target_pct" value="${esc(c.target_pct)}"></div>
+           ${s.components.length > 1 ? `<button class="ghost mini" data-del-c="${k}" data-i="${i}">x</button>` : ''}</div>`).join('') +
+        `<div class="row"><button class="ghost mini" data-add-c="1" data-i="${i}">+ another raw material (blend)</button></div>`;
+    return `<div class="stk"><h3><span>${i + 1} \u00b7 ${s.kind === 'dilute' ? 'Dilution' : 'From raw materials'}</span><button class="ghost" data-del="${i}">Remove</button></h3>
+      <div class="row"><div class="wide"><span class="muted">Stock name</span><input data-i="${i}" data-f="name" value="${esc(s.name)}"></div>
+        <div class="wide"><span class="muted">FIS / Nexus Batch ID of this solution (paste once created)</span><input data-i="${i}" data-f="batch_id" value="${esc(s.batch_id)}"></div>
+        <div><span class="muted">Use in the plan as</span><select data-i="${i}" data-f="role">${['', 'AS1', 'AS2', 'PS1', 'PS2'].map(r => `<option value="${r}" ${s.role === r ? 'selected' : ''}>${r || '(not a plan stock)'}</option>`).join('')}</select></div></div>
+      ${body}
+      <div class="row"><div><span class="muted">Amount the experiment needs</span><input type="number" step="any" data-i="${i}" data-f="needed" value="${esc(s.needed)}"></div>
+        <div><span class="muted">Unit</span><select data-i="${i}" data-f="unit"><option ${s.unit === 'mL' ? 'selected' : ''}>mL</option><option ${s.unit === 'g' ? 'selected' : ''}>g</option></select></div>
+        <div><span class="muted">Density (g/mL)</span><input type="number" step="any" data-i="${i}" data-f="density" value="${esc(s.density)}"></div></div></div>`;
+  }).join('') || '<p class="sub">No stocks yet. Add one below, or start from the Plan tab or an example.</p>';
+  psCalc();
+}
+$('psStocks').addEventListener('input', (ev) => {
+  const t = ev.target, i = +t.dataset.i, f = t.dataset.f; if (f == null) return;
+  const s = PS.stocks[i], val = t.type === 'number' ? (t.value === '' ? '' : Number(t.value)) : t.value;
+  if (t.dataset.c != null) s.components[+t.dataset.c][f] = val; else s[f] = val;
+  if (f === 'unit' || f === 'parent') { psRender(); return; }
+  clearTimeout(psTimer); psTimer = setTimeout(psCalc, 250);
+});
+$('psStocks').addEventListener('click', (ev) => {
+  const t = ev.target; if (!(t instanceof HTMLButtonElement)) return;
+  const i = +t.dataset.i;
+  if (t.dataset.del != null) { const gone = PS.stocks.splice(+t.dataset.del, 1)[0]; PS.stocks.forEach(s => { if (s.parent === gone.id) s.parent = ''; }); psRender(); }
+  else if (t.dataset.addC) { PS.stocks[i].components.push({ name: '', raw_active_pct: 100, target_pct: '' }); psRender(); }
+  else if (t.dataset.delC != null) { PS.stocks[i].components.splice(+t.dataset.delC, 1); psRender(); }
+});
+$('psAddRaw').onclick = () => { PS.stocks.push(psRaw('New stock', 100, '', 0)); psRender(); };
+$('psAddDil').onclick = () => { PS.stocks.push(psDil('New dilution', PS.stocks.length ? PS.stocks[PS.stocks.length - 1].id : '', '', 0)); psRender(); };
+['psName', 'psOver', 'psPlan'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(psTimer); psTimer = setTimeout(psCalc, 250); }));
+let psLast = null;
+async function psCalc() {
+  const j = await api('api/prep/calc', { spec: psSpec() });
+  psLast = j.ok ? j : null;
+  if (!j.ok) { $('psResult').innerHTML = `<h2>What to weigh</h2><p class="msg err">${esc(j.error)}</p>`; return; }
+  const act = (s, key, k) => { const a = s.actual || {}; return key === 'c' ? (a.components || [])[k] : a[key]; };
+  let h = '<h2>What to weigh</h2><p class="sub">Make them in this order. Type the actual grams after weighing to see the real concentration.</p>';
+  if (j.warnings.length) h += '<ul class="warn">' + j.warnings.map(w => `<li>${esc(w)}</li>`).join('') + '</ul>';
+  j.stocks.forEach((s, i) => {
+    const src = PS.stocks.find(x => x.id === s.id) || { actual: {} };
+    const wt = s.water_to_add_g != null ? s.water_to_add_g : s.water_g;
+    const rows = s.lines.map((l, k) => `<tr><td>${esc(l.material)}${l.kind === 'raw' ? `<small>${l.raw_active_pct}% active</small>` : '<small>stock</small>'}</td><td><b>${g3(l.grams)}</b></td>
+      <td><input class="act" type="number" step="any" data-act="${s.kind === 'dilute' ? 'parent_g' : 'c'}" data-id="${esc(s.id)}" data-k="${k}" value="${esc(act(src, s.kind === 'dilute' ? 'parent_g' : 'c', k) ?? '')}"></td></tr>`).join('') +
+      `<tr><td>Water${s.water_to_add_g != null ? '<small>to add, from the stock you weighed</small>' : ''}</td><td><b ${s.water_to_add_g != null ? 'style="color:#1e7b4b"' : ''}>${g3(wt)}</b></td><td><input class="act" type="number" step="any" data-act="water_g" data-id="${esc(s.id)}" value="${esc(act(src, 'water_g') ?? '')}"></td></tr>`;
+    const real = s.actual_pct != null ? `<span class="tag ${Math.abs(s.actual_pct - s.target_pct) / s.target_pct < 0.02 ? 'ok' : 'warn'}">${s.water_to_add_g != null ? 'will be' : 'actual'} ${s.actual_pct}% (${g3(s.actual_total_g)} g)</span>` : '';
+    h += `<div class="stepcard"><div><span class="no">${i + 1}</span><b>${esc(s.name)}</b> <span class="tag type">${s.target_pct}% target</span> ${real}${s.batch_id ? `<small>Batch ID ${esc(s.batch_id)}</small>` : ''}</div>
+      <div class="stat" style="margin:6px 0;">Make <b>${g3(s.required_g)} g</b> (about ${s.volume_mL} mL): ${g3(s.own_need_g)} g for the experiment${s.draw_g ? ` + ${g3(s.draw_g)} g taken by its dilutions` : ''}${j.overage_pct ? ` (overage ${j.overage_pct}% included)` : ''}.</div>
+      <table><thead><tr><th>Add</th><th>Planned (g)</th><th>Actual (g)</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  });
+  if (j.raw_totals.length) h += '<div class="group">Raw materials to weigh out, all stocks</div><table><thead><tr><th>Material</th><th>Grams</th></tr></thead><tbody>' + j.raw_totals.map(r => `<tr><td>${esc(r.material)}</td><td><b>${g3(r.grams)}</b></td></tr>`).join('') + '</tbody></table>';
+  $('psResult').innerHTML = h;
+}
+$('psResult').addEventListener('change', (ev) => {
+  const t = ev.target; if (!t.dataset.act) return;
+  const s = PS.stocks.find(x => x.id === t.dataset.id); if (!s) return; s.actual = s.actual || {};
+  const v = t.value === '' ? '' : Number(t.value);
+  if (t.dataset.act === 'c') { const n = s.components.length; s.actual.components = s.actual.components || Array(n).fill(''); s.actual.components[+t.dataset.k] = v; }
+  else s.actual[t.dataset.act] = v;
+  psCalc();
+});
+async function psLoadSaved() {
+  const j = await api('api/preps'); const keep = $('psSaved').value;
+  $('psSaved').innerHTML = '<option value="">(new sheet)</option>' + (j.ok ? j.preps : []).map(p => `<option value="${esc(p.prep_id)}">${esc(p.name)} \u2014 ${esc(p.prep_id)}</option>`).join('');
+  $('psSaved').value = keep;
+}
+$('psLoad').onclick = async () => {
+  const id = $('psSaved').value; if (!id) { say($('psMsg'), 'Pick a saved sheet first.', 'err'); return; }
+  const j = await api('api/prep/' + encodeURIComponent(id)); if (!j.ok) { say($('psMsg'), j.error, 'err'); return; }
+  PS.prep_id = id; $('psNotes').value = j.prep.notes || ''; psFromSpec(j.prep.spec); say($('psMsg'), 'Loaded ' + id, 'ok');
+};
+$('psDelete').onclick = async () => { const id = $('psSaved').value; if (!id) return; await api('api/prep/delete', { prep_id: id }); PS.prep_id = ''; psLoadSaved(); say($('psMsg'), 'Deleted ' + id, 'ok'); };
+$('psSave').onclick = async () => {
+  const j = await api('api/prep/save', { spec: psSpec(), prep_id: PS.prep_id, plan_id: $('psPlan').value, notes: $('psNotes').value });
+  if (!j.ok) { say($('psMsg'), j.error, 'err'); return; }
+  PS.prep_id = j.prep_id; await psLoadSaved(); $('psSaved').value = j.prep_id; say($('psMsg'), 'Saved as ' + j.prep_id, 'ok');
+};
+$('psCsv').onclick = () => download('api/prep/csv', { spec: psSpec() }, $('psMsg'), 'stock_preparation.csv');
+$('psNexus').onclick = () => download('api/prep/nexus_csv', { spec: psSpec() }, $('psMsg'), 'nexus_records.csv');
+$('psToPlan').onclick = () => {
+  const pv = (psLast && psLast.plan_values) || {}, map = { AS1: ['plAS1', 'plAS1id'], AS2: ['plAS2', 'plAS2id'], PS1: ['plPS1', 'plPS1id'], PS2: ['plPS2', 'plPS2id'] };
+  const done = Object.entries(pv).filter(([k]) => map[k]);
+  if (!done.length) { say($('psMsg'), 'Mark at least one stock with "Use in the plan as" (AS1, AS2, PS1 or PS2) first.', 'err'); return; }
+  done.forEach(([k, v]) => { $(map[k][0]).value = v.pct; if (v.batch_id) $(map[k][1]).value = v.batch_id; });
+  say($('psMsg'), 'Plan updated: ' + done.map(([k, v]) => `${k} ${v.pct}%${v.batch_id ? ' (' + v.batch_id + ')' : ''}`).join(', ') + '. Go to the Plan tab and press Calculate.', 'ok');
+};
+$('psPrint').onclick = () => window.print();
+$('psExample').onclick = psExample;
+async function psFromPlanSpec() {
+  const j = await api('api/prep/from_plan', { spec: spec(), raw_active_pct: $('psRawPct').value });
+  if (!j.ok) { say($('psMsg'), j.error, 'err'); return false; }
+  PS.prep_id = ''; if (planId) j.spec.plan_id = planId; psFromSpec(j.spec); say($('psMsg'), 'Built from the Plan tab: edit the as-received % and amounts if needed.', 'ok'); return true;
+}
+$('psFromPlan').onclick = psFromPlanSpec;
+$('plToPrep').onclick = async () => { show('prepare'); await psFromPlanSpec(); };
+psExample();
 
-        // === ANALYSIS TAB FUNCTIONS ===
-        
-        async function loadAnalysisExperiments() {
-            try {
-                const response = await fetch('/api/analysis/get_experiments');
-                const result = await response.json();
-                
-                if (result.success) {
-                    const select = document.getElementById('analysisExperiment');
-                    const absorbanceSelect = document.getElementById('absorbanceExperiment');
-                    const absorbance3dSelect = document.getElementById('absorbance3dExperiment');
-                    const dilutionSelect = document.getElementById('dilutionExperiment');
-                    
-                    select.innerHTML = '<option value="">-- Select Experiment --</option>';
-                    absorbanceSelect.innerHTML = '<option value="">-- Select Experiment --</option>';
-                    absorbance3dSelect.innerHTML = '<option value="">-- Select Experiment --</option>';
-                    dilutionSelect.innerHTML = '<option value="">-- Select Experiment --</option>';
-                    
-                    result.experiments.forEach(exp => {
-                        const option = document.createElement('option');
-                        option.value = exp.experiment_id;
-                        option.textContent = `${exp.experiment_id}: ${exp.surfactant_name}-${exp.polymer_name} (${exp.water_hardness_gpg}gpg, ${exp.records} records)`;
-                        option.dataset.experiment = JSON.stringify(exp);
-                        select.appendChild(option);
-                        
-                        // Clone for absorbance dropdown
-                        const absOption = option.cloneNode(true);
-                        absorbanceSelect.appendChild(absOption);
-                        
-                        // Clone for 3D absorbance dropdown
-                        const abs3dOption = option.cloneNode(true);
-                        absorbance3dSelect.appendChild(abs3dOption);
-                        
-                        // Clone for dilution curves dropdown
-                        const dilutionOption = option.cloneNode(true);
-                        dilutionSelect.appendChild(dilutionOption);
-                    });
-                    
-                    log('✓ Loaded experiments for analysis', 'success');
-                }
-            } catch (error) {
-                log('⚠ Could not load experiments: ' + error, 'warning');
-            }
-        }
+/* ---------- shared experiment list + searchable browser ---------- */
+let EXPS = [], TYPES = [];
+const expLabel = (e) => `${e.experiment_name || e.experiment_id} \u2014 ${e.surfactant_label || e.surfactant || ''} \u00d7 ${e.polymer || ''}`;
+const UNKNOWN = '(unknown)';
+const FACETS = {
+  type: { label: 'Type', get: e => [e.type || UNKNOWN] },
+  surf: { label: 'Surfactant', get: e => (e.surfactants && e.surfactants.length ? e.surfactants : [UNKNOWN]) },
+  poly: { label: 'Polymer', get: e => [e.polymer || UNKNOWN] },
+  ph: { label: 'pH', get: e => [e.ph || UNKNOWN] },
+  water: { label: 'Water', get: e => [e.water || UNKNOWN] },
+  tag: { label: 'Tag', get: e => (e.tags && e.tags.length ? e.tags : []) },
+};
+const SORTS = {
+  'date-desc': ['Newest first', (a, b) => String(b.date).localeCompare(String(a.date))],
+  'date-asc': ['Oldest first', (a, b) => String(a.date).localeCompare(String(b.date))],
+  name: ['Name A\u2013Z', (a, b) => String(a.experiment_name).localeCompare(String(b.experiment_name))],
+  poly: ['Polymer', (a, b) => String(a.polymer).localeCompare(String(b.polymer)) || String(a.surfactant_label).localeCompare(String(b.surfactant_label))],
+  surf: ['Surfactant', (a, b) => String(a.surfactant_label).localeCompare(String(b.surfactant_label)) || String(a.polymer).localeCompare(String(b.polymer))],
+  points: ['Most data', (a, b) => b.n_points - a.n_points],
+};
+const GROUPS = { '': 'No grouping', type: 'Experiment type', surf: 'Surfactant / blend', poly: 'Polymer', ph: 'pH', water: 'Water' };
+const GROUPKEY = { type: e => e.type, surf: e => e.surfactant_label, poly: e => e.polymer, ph: e => e.ph, water: e => e.water };
 
-        async function loadTimepoints() {
-            const select = document.getElementById('analysisExperiment');
-            const experimentId = select.value;
-            
-            if (!experimentId) return;
-            
-            try {
-                const response = await fetch('/api/analysis/get_timepoints', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({experiment_id: experimentId})
-                });
-                
-                const result = await response.json();
-                
-                if (result.success) {
-                    const timepointSelect = document.getElementById('analysisTimepoint');
-                    timepointSelect.innerHTML = '<option value="">-- Select Timepoint --</option>';
-                    
-                    result.timepoints.forEach(tp => {
-                        const option = document.createElement('option');
-                        option.value = tp.timepoint_minutes;
-                        option.textContent = `${tp.timepoint_minutes.toFixed(2)} min (${tp.wells} wells)`;
-                        timepointSelect.appendChild(option);
-                    });
-                    
-                    log(`✓ Loaded ${result.timepoints.length} timepoints`, 'success');
-                }
-            } catch (error) {
-                log('✗ Error loading timepoints: ' + error, 'error');
-            }
-        }
+function makeBrowser(rootId, { multi, onSelect, onChange, group }) {
+  const root = $(rootId), S = { q: '', type: '', surf: '', poly: '', ph: '', water: '', tag: '', sort: 'date-desc', group: group || '', sel: '', checked: new Set() };
+  root.innerHTML = `<div class="filters">
+      <div class="grow"><span class="muted">Search \u2014 name, polymer, surfactant, pH, water, tag, FIS/ID (all words must match)</span><input class="f-q" placeholder="e.g. N3196 CAPB 5.5"></div>
+      ${Object.entries(FACETS).map(([k, f]) => `<div><span class="muted">${f.label}</span><select class="f-${k}"></select></div>`).join('')}
+      <div><span class="muted">Sort</span><select class="f-sort">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></div>
+      <div><span class="muted">Group by</span><select class="f-group">${Object.entries(GROUPS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+    </div>
+    <div class="row" style="align-items:center;margin:8px 0;"><span class="stat f-count"></span>
+      <button class="ghost f-clear" type="button">Clear filters</button>${multi ? '<button class="ghost f-all" type="button">Tick all shown</button><button class="ghost f-none" type="button">Untick all</button>' : ''}</div>
+    <div class="scroll tall f-table"></div>`;
+  const q = (s) => root.querySelector(s);
+  q('.f-sort').value = S.sort; q('.f-group').value = S.group;
+  const haystack = (e) => [e.experiment_name, e.experiment_id, e.polymer, e.surfactant_label, ...(e.surfactants || []), e.type, e.ph ? 'pH ' + e.ph : '', e.ph, e.water, e.date, ...(e.tags || []), e.nexus_worksheet_id, e.plan_id].join(' ').toLowerCase();
+  const matches = (e) => {
+    const h = haystack(e); if (!S.q.toLowerCase().split(/\s+/).filter(Boolean).every(t => h.includes(t))) return false;
+    return Object.keys(FACETS).every(k => !S[k] || FACETS[k].get(e).includes(S[k]));
+  };
+  function fillFacets() {
+    for (const [k, f] of Object.entries(FACETS)) {
+      const counts = {}; EXPS.forEach(e => f.get(e).forEach(v => counts[v] = (counts[v] || 0) + 1));
+      const sel = q('.f-' + k); const keep = S[k];
+      sel.innerHTML = `<option value="">All</option>` + Object.keys(counts).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(v => `<option value="${esc(v)}">${esc(v)} (${counts[v]})</option>`).join('');
+      sel.value = keep in counts ? keep : ''; S[k] = sel.value;
+    }
+  }
+  function draw() {
+    const rows = EXPS.filter(matches).sort(SORTS[S.sort][1]);
+    q('.f-count').textContent = `${rows.length} of ${EXPS.length} experiments` + (multi ? ` \u00b7 ${S.checked.size} ticked` : '');
+    const cell = (e) => `<tr class="clickable ${e.experiment_id === S.sel ? 'sel' : ''}" data-id="${esc(e.experiment_id)}">${multi ? `<td><input type="checkbox" class="f-chk" ${S.checked.has(e.experiment_id) ? 'checked' : ''}></td>` : ''}
+      <td><b>${esc(e.experiment_name || e.experiment_id)}</b><small>${esc(e.experiment_id)}</small></td>
+      <td><span class="tag type">${esc(e.type)}</span>${e.type_auto ? '' : '<small>set by you</small>'}</td>
+      <td>${esc(e.surfactant_label)}</td><td>${esc(e.polymer)}</td><td>${esc(e.ph)}</td><td>${esc(e.water)}</td><td>${esc(e.date)}</td>
+      <td>${e.n_timepoints} read${e.n_timepoints === 1 ? '' : 's'}<small>${e.n_points} pts</small></td>
+      <td>${e.plan_id ? '<span class="tag ok">plan</span>' : ''}${e.nexus_worksheet_id ? '<span class="tag ok">WS</span>' : ''}${e.has_stock_ids ? '<span class="tag ok">IDs</span>' : '<span class="tag warn">no IDs</span>'}${(e.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</td></tr>`;
+    let body = '';
+    if (S.group) {
+      const buckets = {}; rows.forEach(e => { const g = GROUPKEY[S.group](e) || UNKNOWN; (buckets[g] = buckets[g] || []).push(e); });
+      body = Object.keys(buckets).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(g => `<tr class="grp"><td colspan="${multi ? 10 : 9}">${esc(g)} <span class="stat">(${buckets[g].length})</span></td></tr>` + buckets[g].map(cell).join('')).join('');
+    } else body = rows.map(cell).join('');
+    q('.f-table').innerHTML = rows.length ? `<table><thead><tr>${multi ? '<th></th>' : ''}<th>Experiment</th><th>Type</th><th>Surfactant</th><th>Polymer</th><th>pH</th><th>Water</th><th>Date</th><th>Data</th><th>Links &amp; tags</th></tr></thead><tbody>${body}</tbody></table>`
+      : '<span class="muted">No experiments match. Clear a filter or change the search.</span>';
+    q('.f-table').querySelectorAll('tr.clickable').forEach(tr => {
+      const id = tr.dataset.id;
+      tr.addEventListener('click', (ev) => { if (ev.target.classList.contains('f-chk')) return; S.sel = id; draw(); onSelect && onSelect(EXPS.find(e => e.experiment_id === id)); });
+      const chk = tr.querySelector('.f-chk');
+      if (chk) chk.addEventListener('change', () => { chk.checked ? S.checked.add(id) : S.checked.delete(id); q('.f-count').textContent = `${rows.length} of ${EXPS.length} experiments \u00b7 ${S.checked.size} ticked`; onChange && onChange(); });
+    });
+  }
+  q('.f-q').addEventListener('input', (e) => { S.q = e.target.value; draw(); });
+  for (const k of Object.keys(FACETS)) q('.f-' + k).addEventListener('change', (e) => { S[k] = e.target.value; draw(); });
+  q('.f-sort').addEventListener('change', (e) => { S.sort = e.target.value; draw(); });
+  q('.f-group').addEventListener('change', (e) => { S.group = e.target.value; draw(); });
+  q('.f-clear').onclick = () => { Object.assign(S, { q: '', type: '', surf: '', poly: '', ph: '', water: '', tag: '' }); q('.f-q').value = ''; fillFacets(); draw(); };
+  if (multi) {
+    q('.f-all').onclick = () => { EXPS.filter(matches).forEach(e => S.checked.add(e.experiment_id)); draw(); onChange && onChange(); };
+    q('.f-none').onclick = () => { S.checked.clear(); draw(); onChange && onChange(); };
+  }
+  return {
+    refresh() { S.checked = new Set([...S.checked].filter(id => EXPS.some(e => e.experiment_id === id))); if (!EXPS.some(e => e.experiment_id === S.sel)) S.sel = ''; fillFacets(); draw(); },
+    selected: () => S.sel, checked: () => [...S.checked], select(id) { S.sel = id; draw(); },
+    targets: () => (S.checked.size ? [...S.checked] : (S.sel ? [S.sel] : [])),
+  };
+}
+const libBrowser = makeBrowser('libBrowser', { multi: true, group: 'type', onSelect: (e) => { $('libRename').value = e.experiment_name || ''; libCount(); }, onChange: () => libCount() });
+const anBrowser = makeBrowser('anBrowser', { multi: true, group: '', onSelect: () => anRefresh(), onChange: () => anRefresh() });
+function libCount() { const n = libBrowser.targets().length; $('libCount').textContent = n ? n + ' selected' : 'none selected'; }
 
-        async function generatePhaseDiagram() {
-            const experimentId = document.getElementById('analysisExperiment').value;
-            const timepoint = document.getElementById('analysisTimepoint').value;
-            const threshold = document.getElementById('phaseThreshold').value;
-            
-            if (!experimentId || !timepoint) {
-                log('⚠ Please select experiment and timepoint', 'warning');
-                return;
-            }
-            
-            document.getElementById('analysisLoading').style.display = 'block';
-            document.getElementById('analysisResults').style.display = 'none';
-            
-            log('Generating phase diagram...', 'info');
-            
-            try {
-                const response = await fetch('/api/analysis/generate_phase_diagram', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({
-                        experiment_id: experimentId,
-                        timepoint: parseFloat(timepoint),
-                        threshold: parseFloat(threshold)
-                    })
-                });
-                
-                const result = await response.json();
-                
-                document.getElementById('analysisLoading').style.display = 'none';
-                
-                if (result.success) {
-                    document.getElementById('analysisImage').src = 'data:image/png;base64,' + result.image;
-                    document.getElementById('analysisResultsTitle').textContent = `Phase Diagram at ${timepoint} minutes`;
-                    document.getElementById('analysisResults').style.display = 'block';
-                    log('✓ Phase diagram generated successfully', 'success');
-                } else {
-                    log('✗ Error: ' + result.error, 'error');
-                }
-            } catch (error) {
-                document.getElementById('analysisLoading').style.display = 'none';
-                log('✗ Failed to generate diagram: ' + error, 'error');
-            }
-        }
+async function loadExperiments() {
+  const j = await api('api/experiments');
+  EXPS = j.ok ? j.experiments : []; TYPES = j.types || [];
+  $('typeList').innerHTML = ['Auto-detect', ...TYPES].map(t => `<option value="${esc(t)}">`).join('');
+  const opts = EXPS.map(e => `<option value="${esc(e.experiment_id)}">${esc(expLabel(e))}</option>`).join('');
+  const keep = { dtExp: $('dtExp').value, clExp: $('clExp').value };
+  for (const id of ['dtExp', 'clExp']) { $(id).innerHTML = opts || '<option value="">(no experiments yet)</option>'; if (keep[id]) $(id).value = keep[id]; }
+  $('mdList').innerHTML = EXPS.map(e => `<label style="font-weight:500;margin:3px 0;"><input type="checkbox" class="mdChk" value="${esc(e.experiment_id)}"> ${esc(e.experiment_name || e.experiment_id)} <span class="muted" style="display:inline">(${esc(e.type)} \u00b7 ${esc(e.surfactant_label)} \u00d7 ${esc(e.polymer)})</span></label>`).join('') || '<span class="muted">No experiments yet.</span>';
+  libBrowser.refresh(); anBrowser.refresh(); libCount(); anRefresh();
+}
 
-        async function generateKineticAnalysis() {
-            const experimentId = document.getElementById('analysisExperiment').value;
-            
-            if (!experimentId) {
-                log('⚠ Please select an experiment', 'warning');
-                return;
-            }
-            
-            document.getElementById('analysisLoading').style.display = 'block';
-            document.getElementById('analysisResults').style.display = 'none';
-            
-            log('Performing kinetic analysis...', 'info');
-            
-            try {
-                const response = await fetch('/api/analysis/kinetic_analysis', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({experiment_id: experimentId})
-                });
-                
-                const result = await response.json();
-                
-                document.getElementById('analysisLoading').style.display = 'none';
-                
-                if (result.success) {
-                    document.getElementById('analysisImage').src = 'data:image/png;base64,' + result.image;
-                    document.getElementById('analysisResultsTitle').textContent = 'Kinetic Analysis';
-                    document.getElementById('analysisResults').style.display = 'block';
-                    log('✓ Kinetic analysis completed', 'success');
-                } else {
-                    log('✗ Error: ' + result.error, 'error');
-                }
-            } catch (error) {
-                document.getElementById('analysisLoading').style.display = 'none';
-                log('✗ Failed to perform analysis: ' + error, 'error');
-            }
-        }
+/* ---------- 1. plan ---------- */
+const spec = () => ({
+  experiment_name: $('plName').value, total_volume_uL: $('plTotal').value, hardness_gpg: $('plHard').value,
+  surf_name: $('plSurfName').value, surf_min_pct: $('plSurfMin').value, surf_max_pct: $('plSurfMax').value, surf_levels: $('plSurfN').value, surf_spacing: $('plSurfSp').value,
+  AS1_pct: $('plAS1').value, AS2_pct: $('plAS2').value, AS1_id: $('plAS1id').value, AS2_id: $('plAS2id').value,
+  poly_name: $('plPolyName').value, poly_min_pct: $('plPolyMin').value, poly_max_pct: $('plPolyMax').value, poly_levels: $('plPolyN').value, poly_spacing: $('plPolySp').value,
+  PS1_pct: $('plPS1').value, PS2_pct: $('plPS2').value, PS1_id: $('plPS1id').value, PS2_id: $('plPS2id').value,
+  SW1_id: $('plSW1id').value, poly_parent_pct: $('plParent').value, recipe_batch_g: $('plBatchG').value, overage_pct: $('plOver').value,
+  exp_type: $('plType').value, ph: $('plPh').value, water_label: $('plWater').value, tags: $('plTags').value });
+const SPEC_FIELDS = { experiment_name: 'plName', total_volume_uL: 'plTotal', hardness_gpg: 'plHard', surf_name: 'plSurfName', surf_min_pct: 'plSurfMin', surf_max_pct: 'plSurfMax', surf_levels: 'plSurfN', surf_spacing: 'plSurfSp',
+  AS1_pct: 'plAS1', AS2_pct: 'plAS2', AS1_id: 'plAS1id', AS2_id: 'plAS2id', poly_name: 'plPolyName', poly_min_pct: 'plPolyMin', poly_max_pct: 'plPolyMax', poly_levels: 'plPolyN', poly_spacing: 'plPolySp',
+  PS1_pct: 'plPS1', PS2_pct: 'plPS2', PS1_id: 'plPS1id', PS2_id: 'plPS2id', SW1_id: 'plSW1id', poly_parent_pct: 'plParent', recipe_batch_g: 'plBatchG', overage_pct: 'plOver',
+  exp_type: 'plType', ph: 'plPh', water_label: 'plWater', tags: 'plTags' };
+let planId = '';
+async function plCalc() {
+  say($('plMsg'), 'Calculating\u2026'); ['plSave', 'plXlsx', 'plCsv'].forEach(i => $(i).disabled = true);
+  const j = await api('api/plan/preview', spec());
+  if (!j.ok) { say($('plMsg'), j.error || 'Failed.', 'err'); return; }
+  const bad = j.errors.length > 0;
+  say($('plMsg'), bad ? j.errors[0] : `${j.n_wells} wells on ${j.n_plates} plate(s); every well sums to ${num(j.total_volume_uL, 0)} \u00b5L.`, bad ? 'err' : 'ok');
+  $('plSave').disabled = false; $('plCsv').disabled = false; $('plXlsx').disabled = bad;
+  const s = j.suggestions;
+  let h = '<h2>Plan results</h2>';
+  if (j.warnings.length) h += '<ul class="warn">' + j.warnings.map(w => `<li>${esc(w)}</li>`).join('') + '</ul>';
+  h += `<p class="sub"><b>Stock sizing hint:</b> ${esc(s.note)} Use dilute stocks \u2264 AS1 ${s.AS1_pct}% / PS1 ${s.PS1_pct}%; concentrated stocks \u2265 AS2 ${s.AS2_pct_min}% / PS2 ${s.PS2_pct_min}%.</p>`;
+  h += '<div class="group">Prepare &amp; label these stocks</div><table><thead><tr><th>Stock</th><th>Batch ID</th><th>Conc.</th><th>Total \u00b5L used</th><th>Prepare (mL, with overage)</th></tr></thead><tbody>' +
+    Object.entries(j.prep).map(([k, p]) => `<tr><td>${k}</td><td>${j.ids[k] ? esc(j.ids[k]) : '<span class="tag-bad">\u2014 add Batch ID</span>'}</td><td>${j.stocks[k] ? j.stocks[k] + '%' : ''}</td><td>${p.total_uL}</td><td>${p.with_overage_mL}</td></tr>`).join('') + '</tbody></table>';
+  h += '<div class="group">How to make each stock (w/w, per batch)</div><table><thead><tr><th>Stock</th><th>Target %</th><th>Batch g</th><th>Parent (g)</th><th>Diluent (g)</th><th>Note</th></tr></thead><tbody>' +
+    j.recipes.map(r => `<tr><td>${r.stock}</td><td>${r.target_pct}</td><td>${r.batch_g}</td><td>${r.parent_g == null ? '' : r.parent_g + ' of ' + r.parent_pct + '%'}</td><td>${r.diluent_g == null ? '' : r.diluent_g}</td><td>${esc(r.note || '')}</td></tr>`).join('') + '</tbody></table>';
+  h += '<div class="group">First 48 wells (plate 1, columns 1\u20136)</div><div class="scroll"><table><thead><tr><th>Well</th><th>Surf %</th><th>Poly %</th><th>SW1</th><th>PS1</th><th>PS2</th><th>AS1</th><th>AS2</th></tr></thead><tbody>' +
+    j.preview.map(r => `<tr><td>${r.well}</td><td>${num(r.surf_pct, 3)}</td><td>${num(r.poly_pct, 4)}</td><td>${num(r.SW1)}</td><td>${num(r.PS1)}</td><td>${num(r.PS2)}</td><td>${num(r.AS1)}</td><td>${num(r.AS2)}</td></tr>`).join('') + '</tbody></table></div>';
+  $('plResult').innerHTML = h;
+}
+$('plCalc').onclick = () => plCalc().catch(e => say($('plMsg'), String(e), 'err'));
+$('plSave').onclick = async () => {
+  const j = await api('api/plan/save', { spec: spec(), worksheet_id: $('plWs').value, notes: $('plNotes').value, plan_id: planId });
+  if (!j.ok) { say($('plMsg'), j.error, 'err'); return; }
+  planId = j.plan_id; say($('plMsg'), 'Saved as ' + planId + '. The upload step will match results to it automatically.', 'ok'); loadPlans();
+};
+$('plXlsx').onclick = () => download('api/plan/xlsx', { spec: spec(), plan_id: planId }, $('plMsg'), 'phase_diagram_volumes.xlsx');
+$('plCsv').onclick = () => download('api/plan/csv', { spec: spec() }, $('plMsg'), 'phase_diagram_design.csv');
+async function loadPlans() {
+  const j = await api('api/plans'); const plans = j.ok ? j.plans : [];
+  $('plSaved').innerHTML = '<option value="">(new plan)</option>' + plans.map(p => `<option value="${esc(p.plan_id)}">${esc(p.name)} \u2014 ${esc(p.plan_id)} [${esc(p.status)}]</option>`).join('');
+  $('plSaved').value = planId;
+}
+$('plLoad').onclick = async () => {
+  const id = $('plSaved').value; if (!id) { planId = ''; return; }
+  const j = await api('api/plan/' + encodeURIComponent(id)); if (!j.ok) { say($('plMsg'), j.error, 'err'); return; }
+  for (const [k, el] of Object.entries(SPEC_FIELDS)) $(el).value = j.plan.spec[k] != null ? j.plan.spec[k] : (k === 'exp_type' ? 'Auto-detect' : (['ph', 'water_label', 'tags'].includes(k) ? '' : $(el).value));
+  $('plWs').value = j.plan.worksheet_id || ''; $('plNotes').value = j.plan.notes || ''; planId = id; plCalc();
+};
+$('plDelete').onclick = async () => { const id = $('plSaved').value; if (id && confirm('Delete plan ' + id + '? Stored experiment data is not affected.')) { await api('api/plan/delete', { plan_id: id }); if (planId === id) planId = ''; loadPlans(); } };
+$('blBtn').onclick = async () => {
+  const j = await api('api/blend', { batch_g: $('blG').value, components: [{ name: $('blN1').value, raw_active_pct: $('blR1').value, target_active_pct: $('blT1').value }, { name: $('blN2').value, raw_active_pct: $('blR2').value, target_active_pct: $('blT2').value }] });
+  if (!j.ok) return say($('blMsg'), j.error, 'err');
+  say($('blMsg'), j.components.map(c => `${c.name}: ${c.raw_g} g`).join(' \u00b7 ') + ` \u00b7 Water: ${j.water_g} g \u2192 ${j.total_active_pct}% total active in ${$('blG').value} g`, 'ok');
+};
 
-        function downloadImage() {
-            const img = document.getElementById('analysisImage');
-            const link = document.createElement('a');
-            link.href = img.src;
-            link.download = 'phase_diagram_' + new Date().getTime() + '.png';
-            link.click();
-        }
+/* ---------- 2. upload (loose files and zip folders from the lab computer) ---------- */
+let upData = null;
+const upDrop = $('upDrop');
+['dragenter', 'dragover'].forEach(ev => upDrop.addEventListener(ev, e => { e.preventDefault(); upDrop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => upDrop.addEventListener(ev, e => { e.preventDefault(); upDrop.classList.remove('over'); }));
+upDrop.addEventListener('drop', e => { if (e.dataTransfer.files.length) { $('upFiles').files = e.dataTransfer.files; upScan(); } });
+$('upFiles').addEventListener('change', () => { if ($('upFiles').files.length) upScan(); });
+$('upScan').onclick = () => upScan();
+const r1 = (t) => Math.round(t * 10) / 10;
+async function upScan() {
+  const files = $('upFiles').files;
+  if (!files.length) return say($('upMsg'), 'Choose files or a .zip first.', 'err');
+  const fd = new FormData(); for (const f of files) fd.append('files', f);
+  say($('upMsg'), 'Reading\u2026'); $('upReview').hidden = true; $('upResult').innerHTML = '';
+  let j; try { j = await (await fetch('api/upload/scan', { method: 'POST', body: fd })).json(); } catch (e) { return say($('upMsg'), 'Upload failed: ' + e, 'err'); }
+  if (!j.ok) return say($('upMsg'), j.error, 'err');
+  upData = j; say($('upMsg'), `Found ${j.groups.length} experiment(s)` + (j.workbooks.length ? ` and ${j.workbooks.length} Excel sheet(s).` : '.'), 'ok');
+  renderUpGroups();
+}
+function renderUpGroups() {
+  const j = upData;
+  const expOpts = '<option value="">\u2605 New experiment</option>' + EXPS.map(e => `<option value="${esc(e.experiment_id)}">${esc(expLabel(e))}</option>`).join('');
+  const planOpts = '<option value="">(none)</option>' + Object.entries(j.plans).map(([id, n]) => `<option value="${esc(id)}">${esc(n)} \u2014 ${esc(id)}</option>`).join('');
+  $('upGroups').innerHTML = j.groups.map((g, i) => `<div class="gcard" data-i="${i}">
+      <b>${esc(g.key)}</b> <span class="stat">${g.files.length} files \u00b7 reads at ${g.timepoints.map(r1).join(', ')} min \u00b7 plate halves ${g.plates.join(' + ')}</span>
+      <div class="row"><div class="wide"><span class="muted">These reads go to</span><select class="u-exp">${expOpts}</select></div>
+        <div class="wide u-new"><span class="muted">New experiment id</span><input class="u-id"></div>
+        <div class="wide u-new"><span class="muted">Name</span><input class="u-name"></div></div>
+      <div class="row"><div class="wide"><span class="muted">Volumes sheet</span><select class="u-src"></select></div>
+        <div class="wide"><span class="muted">Linked plan</span><select class="u-plan">${planOpts}</select></div>
+        <div><span class="muted">Nexus worksheet</span><input class="u-ws" placeholder="WS-\u2026"></div></div>
+      <div class="row u-new"><div class="wide"><span class="muted">Experiment type</span><input class="u-type" list="typeList" placeholder="auto-detect"></div>
+        <div><span class="muted">pH</span><input class="u-ph"></div><div><span class="muted">Water type</span><input class="u-water"></div><div class="wide"><span class="muted">Tags</span><input class="u-tags"></div></div>
+      <div class="stat u-hint" style="margin-top:6px;"></div></div>`).join('');
+  document.querySelectorAll('#upGroups .gcard').forEach(card => {
+    const g = j.groups[+card.dataset.i], q = (s) => card.querySelector(s);
+    const srcs = [...j.workbooks.map(w => ({ v: 'upload:' + w, l: 'Uploaded sheet: ' + w })), { v: 'stored', l: 'Sheet saved with this experiment' }, { v: 'plan', l: 'Rebuild from the linked plan' }];
+    q('.u-src').innerHTML = srcs.map(s => `<option value="${esc(s.v)}">${esc(s.l)}</option>`).join('');
+    q('.u-exp').value = g.existing ? g.experiment_id : ''; q('.u-id').value = g.existing ? '' : g.experiment_id; q('.u-name').value = g.existing ? '' : g.name;
+    q('.u-plan').value = g.plan_id || ''; q('.u-ws').value = g.worksheet_id || ''; q('.u-src').value = g.excel_source || (g.existing ? 'stored' : 'plan');
+    q('.u-type').value = g.type || ''; q('.u-ph').value = g.ph || ''; q('.u-water').value = g.water || ''; q('.u-tags').value = g.tags || '';
+    const refresh = () => {
+      const id = q('.u-exp').value, e = EXPS.find(x => x.experiment_id === id);
+      card.querySelectorAll('.u-new').forEach(el => el.style.display = id ? 'none' : '');
+      q('.u-hint').textContent = e ? `Adds to \u201c${e.experiment_name}\u201d, which has ${e.n_timepoints} read(s). Reads at the same time are replaced; new times are added.` : 'Creates a new experiment.';
+    };
+    q('.u-exp').onchange = () => {
+      const e = EXPS.find(x => x.experiment_id === q('.u-exp').value);
+      if (e) { q('.u-plan').value = e.plan_id || ''; q('.u-src').value = (g.excel_source || '').startsWith('upload:') ? g.excel_source : (e.plan_id ? 'plan' : 'stored'); }
+      refresh();
+    };
+    refresh();
+  });
+  $('upNotes').textContent = [...(j.notes || []), j.ignored.length ? `Ignored ${j.ignored.length} file(s) that are not plate-reader reads or design sheets.` : ''].filter(Boolean).join(' ');
+  $('upReview').hidden = false;
+}
+$('upGo').onclick = async () => {
+  const items = [...document.querySelectorAll('#upGroups .gcard')].map(card => {
+    const g = upData.groups[+card.dataset.i], q = (s) => card.querySelector(s), id = q('.u-exp').value;
+    return { key: g.key, experiment_id: id || q('.u-id').value.trim(), name: q('.u-name').value, excel_source: q('.u-src').value, plan_id: q('.u-plan').value, worksheet_id: q('.u-ws').value,
+      ...(id ? {} : { type: q('.u-type').value, ph: q('.u-ph').value, water: q('.u-water').value, tags: q('.u-tags').value }) };
+  });
+  $('upGo').disabled = true; $('upResult').innerHTML = '<span class="muted">Ingesting\u2026 this can take a minute.</span>';
+  try {
+    const j = await api('api/upload/commit', { token: upData.token, groups: items });
+    if (!j.ok) { $('upResult').innerHTML = `<div class="msg err">${esc(j.error)}</div>`; return; }
+    $('upResult').innerHTML = j.results.map(r => r.ok
+      ? `<div class="msg ok">\u2714 ${esc(r.name)}: ${r.added_reads.length ? 'added reads at ' + r.added_reads.join(', ') + ' min' : 'no new read times'}${r.replaced_reads.length ? '; replaced ' + r.replaced_reads.join(', ') + ' min' : ''} \u2014 ${r.total_reads} read(s), ${r.wells} wells.${r.warnings.length ? ' <span style="color:#8a5a00">\u26a0 ' + esc(r.warnings.join('; ')) + '</span>' : ''}</div>`
+      : `<div class="msg err">\u2716 ${esc(r.key)}: ${esc(r.error)}</div>`).join('');
+    await loadExperiments();
+  } catch (e) { $('upResult').innerHTML = `<div class="msg err">${esc(String(e))}</div>`; } finally { $('upGo').disabled = false; }
+};
 
-        // === ABSORBANCE ANALYSIS FUNCTIONS ===
-        
-        let absorbanceCurves = [];  // Store curves to overlay
-        
-        async function loadAbsorbanceTimepoints() {
-            const select = document.getElementById('absorbanceExperiment');
-            const experimentId = select.value;
-            
-            if (!experimentId) return;
-            
-            try {
-                const response = await fetch('/api/analysis/get_timepoints', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({experiment_id: experimentId})
-                });
-                
-                const result = await response.json();
-                
-                if (result.success) {
-                    const timepointSelect = document.getElementById('absorbanceTimepoint');
-                    timepointSelect.innerHTML = '<option value="">-- Select Timepoint --</option>';
-                    
-                    result.timepoints.forEach(tp => {
-                        const option = document.createElement('option');
-                        option.value = tp.timepoint_minutes;
-                        option.textContent = `${tp.timepoint_minutes.toFixed(2)} min (${tp.wells} wells)`;
-                        timepointSelect.appendChild(option);
-                    });
-                    
-                    log('✓ Loaded timepoints for absorbance analysis', 'success');
-                }
-            } catch (error) {
-                log('⚠ Could not load timepoints: ' + error, 'warning');
-            }
-        }
-        
-        async function addAbsorbanceCurve() {
-            const experimentId = document.getElementById('absorbanceExperiment').value;
-            const timepoint = document.getElementById('absorbanceTimepoint').value;
-            
-            if (!experimentId || !timepoint) {
-                log('⚠ Please select an experiment and timepoint', 'warning');
-                return;
-            }
-            
-            document.getElementById('absorbanceLoading').style.display = 'block';
-            document.getElementById('absorbanceResults').style.display = 'none';
-            
-            log(`Adding absorbance curve for timepoint ${timepoint} min...`, 'info');
-            
-            try {
-                // Add this timepoint to our curves array
-                const experimentSelect = document.getElementById('absorbanceExperiment');
-                const experimentName = experimentSelect.options[experimentSelect.selectedIndex].text;
-                
-                absorbanceCurves.push({
-                    experiment_id: experimentId,
-                    experiment_name: experimentName,
-                    timepoint: parseFloat(timepoint)
-                });
-                
-                // Generate the plot with all curves
-                const response = await fetch('/api/analysis/absorbance_plot', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({curves: absorbanceCurves})
-                });
-                
-                const result = await response.json();
-                
-                document.getElementById('absorbanceLoading').style.display = 'none';
-                
-                if (result.success) {
-                    document.getElementById('absorbanceImage').src = 'data:image/png;base64,' + result.image;
-                    document.getElementById('absorbanceResults').style.display = 'block';
-                    log(`✓ Added curve: ${experimentName} @ ${timepoint} min (${absorbanceCurves.length} total curves)`, 'success');
-                } else {
-                    log('✗ Error: ' + result.error, 'error');
-                }
-            } catch (error) {
-                document.getElementById('absorbanceLoading').style.display = 'none';
-                log('✗ Failed to generate absorbance plot: ' + error, 'error');
-            }
-        }
-        
-        function clearAbsorbancePlot() {
-            absorbanceCurves = [];
-            document.getElementById('absorbanceResults').style.display = 'none';
-            log('Plot cleared', 'info');
-        }
-        
-        function downloadAbsorbanceImage() {
-            const img = document.getElementById('absorbanceImage');
-            const link = document.createElement('a');
-            link.href = img.src;
-            link.download = 'absorbance_plot_' + new Date().getTime() + '.png';
-            link.click();
-        }
+/* ---------- 3. library: bulk edit ---------- */
+$('libApply').onclick = async () => {
+  const ids = libBrowser.targets(); if (!ids.length) return say($('libMsg'), 'Tick or click at least one experiment first.', 'err');
+  const set = {}; for (const [k, el] of [['type', 'libType'], ['ph', 'libPh'], ['water', 'libWater']]) if ($(el).value.trim()) set[k] = $(el).value.trim();
+  if (!Object.keys(set).length && !$('libAdd').value.trim() && !$('libRemove').value.trim()) return say($('libMsg'), 'Fill in at least one field to change.', 'err');
+  const j = await api('api/experiment_tags', { experiment_ids: ids, set, add_tags: $('libAdd').value, remove_tags: $('libRemove').value });
+  if (!j.ok) return say($('libMsg'), j.error, 'err');
+  ['libType', 'libPh', 'libWater', 'libAdd', 'libRemove'].forEach(i => $(i).value = ''); say($('libMsg'), `Updated ${ids.length} experiment(s).`, 'ok'); await loadExperiments();
+};
+$('libReset').onclick = async () => {
+  const ids = libBrowser.targets(); if (!ids.length) return say($('libMsg'), 'Tick or click at least one experiment first.', 'err');
+  if (!confirm(`Reset type, pH and water to auto-detect for ${ids.length} experiment(s)? Tags are kept.`)) return;
+  const j = await api('api/experiment_tags', { experiment_ids: ids, set: { type: '', ph: '', water: '' } });
+  say($('libMsg'), j.ok ? 'Reset to auto-detect.' : j.error, j.ok ? 'ok' : 'err'); await loadExperiments();
+};
+$('libRenameGo').onclick = async () => {
+  const id = libBrowser.selected(); if (!id) return say($('libMsg'), 'Click one experiment row first.', 'err');
+  const j = await api('api/rename', { experiment_id: id, name: $('libRename').value });
+  say($('libMsg'), j.ok ? 'Renamed.' : j.error, j.ok ? 'ok' : 'err'); await loadExperiments();
+};
 
-        // === 3D ABSORBANCE PLOT ===
-        
-        async function generate3dAbsorbancePlot() {
-            const select = document.getElementById('absorbance3dExperiment');
-            const experimentId = select.value;
-            
-            if (!experimentId) {
-                alert('Please select an experiment');
-                return;
-            }
-            
-            const selectedOption = select.options[select.selectedIndex];
-            const experimentName = selectedOption.textContent;
-            
-            document.getElementById('absorbance3dLoading').style.display = 'block';
-            document.getElementById('absorbance3dResults').style.display = 'none';
-            
-            try {
-                const response = await fetch('/api/analysis/absorbance_3d_plot', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({
-                        experiment_id: experimentId,
-                        experiment_name: experimentName
-                    })
-                });
-                
-                const result = await response.json();
-                
-                if (result.success) {
-                    const img = document.getElementById('absorbance3dImage');
-                    img.src = 'data:image/png;base64,' + result.image;
-                    document.getElementById('absorbance3dResults').style.display = 'block';
-                    log('✓ Absorbance heatmap generated', 'success');
-                } else {
-                    log('✗ Error: ' + result.error, 'error');
-                    if (result.traceback) {
-                        console.error(result.traceback);
-                    }
-                }
-            } catch (error) {
-                log('✗ Error generating heatmap: ' + error, 'error');
-            } finally {
-                document.getElementById('absorbance3dLoading').style.display = 'none';
-            }
-        }
-        
-        function downloadAbsorbance3dImage() {
-            const img = document.getElementById('absorbance3dImage');
-            const link = document.createElement('a');
-            link.href = img.src;
-            link.download = 'absorbance_3d_plot_' + new Date().getTime() + '.png';
-            link.click();
-        }
+/* ---------- 4. analyze: report builder ---------- */
+const anIds = () => anBrowser.targets();
+const FACTOR_DEFAULTS = { x: 'surfactant_pct', y: 'polymer_pct' };
+let anSeq = 0;
+function fillSelect(sel, options, wanted, fallback) {
+  const keep = wanted || sel.value;
+  sel.innerHTML = options.map(o => `<option value="${esc(o.key)}">${esc(o.label)}${o.n ? ` (${o.n})` : ''}</option>`).join('');
+  const keys = options.map(o => o.key);
+  sel.value = keys.includes(keep) ? keep : (keys.includes(fallback) ? fallback : (keys[0] || ''));
+}
+async function anRefresh() {
+  const ids = anIds(), seq = ++anSeq;
+  $('anSel').textContent = ids.length ? ids.length + ' experiment' + (ids.length === 1 ? '' : 's') : 'none \u2014 tick or click rows above';
+  if (!ids.length) return;
+  const j = await api('api/factors', { experiment_ids: ids });
+  if (seq !== anSeq || !j.ok) return;
+  const f = j.factors.length ? j.factors : [{ key: 'surfactant_pct', label: 'Surfactant (%)' }, { key: 'polymer_pct', label: 'Polymer (%)' }];
+  const xKeep = $('anX').value, yKeep = $('anY').value;
+  fillSelect($('anX'), f, xKeep, FACTOR_DEFAULTS.x);
+  fillSelect($('anY'), f, yKeep, FACTOR_DEFAULTS.y);
+  if ($('anX').value === $('anY').value && f.length > 1) $('anY').value = f.find(o => o.key !== $('anX').value).key;
+  if (!$('anGroup').options.length) { $('anGroup').innerHTML = ['polymer', 'surfactant', 'ph', 'water', 'type'].filter(k => j.groups[k]).map(k => `<option value="${k}">${esc(j.groups[k])}</option>`).join('') + '<option value="none">No grouping</option>'; $('anGroup').value = 'polymer'; }
+}
+const csvCell = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+function tableCsv(rows) {
+  const cols = [['rank', '#'], ['name', 'Experiment'], ['surfactant', 'Surfactant'], ['polymer', 'Polymer'], ['ph', 'pH'], ['water', 'Water'], ['type', 'Type'], ['read_min', 'Read (min)'], ['precipitated_pct', 'Precipitated (%)'], ['strength', 'Strength'], ['mean_t', 'Mean %T'], ['t95', 't95 (min)'], ['response', 'Response'], ['kinetic_class', 'Timing']];
+  return cols.map(c => c[1]).join(',') + '\n' + rows.map(r => cols.map(c => csvCell(r[c[0]])).join(',')).join('\n');
+}
+function figureBlock(title, sub, b64, name) {
+  return `<div class="card figure"><h2>${esc(title)}</h2>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}<img class="plot" src="data:image/png;base64,${b64}" alt="${esc(title)}"><div class="row"><button class="ghost dl" data-img="${name}">Download PNG</button></div></div>`;
+}
+function renderReport(j) {
+  const imgs = { map_image: 'phase_maps.png', curves_image: 'dilution_curves.png', kinetics_image: 'kinetics.png' };
+  let h = '';
+  h += `<div class="card"><h2>Summary</h2>${j.summary.map(s => `<div class="sumbox"><b>${esc(s.title)}</b>${esc(s.text)}</div>`).join('')}</div>`;
+  if (j.map_image) h += figureBlock('Phase maps', 'Transmission over the chosen factors. Black line = clear/turbid threshold; tag = % of wells precipitated.', j.map_image, 'phase_maps.png');
+  h += `<div class="card"><h2>Ranking</h2><p class="sub">Ordered by share of wells precipitated, then strength. Response: Negligible &lt;5%, Limited &lt;25%, Moderate &lt;50%, Broad &ge;50%. Timing compares t95 with the common cutoff.</p>
+    <div class="scroll tall"><table><thead><tr><th>#</th><th>Experiment</th><th>Surfactant</th><th>Polymer</th><th>pH</th><th>Precipitated %</th><th>Strength</th><th>Mean %T</th><th>t95 (min)</th><th>Response</th><th>Timing</th></tr></thead><tbody>` +
+    j.table.map(r => `<tr><td>${r.rank}</td><td>${esc(r.name)}</td><td>${esc(r.surfactant)}</td><td>${esc(r.polymer)}</td><td>${esc(r.ph)}</td><td>${r.precipitated_pct ?? ''}</td><td>${r.strength ?? ''}</td><td>${r.mean_t ?? ''}</td><td>${r.t95 ?? ''}</td><td class="rc-${esc(r.response)}">${esc(r.response)}</td><td>${esc(r.kinetic_class)}</td></tr>`).join('') +
+    `</tbody></table></div><div class="row"><button class="ghost" id="anCsv">Download table (.csv)</button></div></div>`;
+  if (j.curves_image) h += figureBlock('Dilution-curve analogues', 'Fixed ratios' + (j.ratios ? ' (' + j.ratios.join(', ') + ' : 1)' : '') + ' traced through each map as everything is diluted \u2014 the shape shows where coacervation turns on and off.', j.curves_image, 'dilution_curves.png');
+  if (j.kinetics_image) h += figureBlock('Kinetics', 'How quickly each system reaches its final plate-average transmission.', j.kinetics_image, 'kinetics.png');
+  if (j.notes && j.notes.length) h += `<div class="card"><h2>Notes</h2><ul class="warn">${j.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
+  $('anReport').innerHTML = h;
+  $('anReport').querySelectorAll('button.dl').forEach(b => b.onclick = () => { const a = document.createElement('a'); a.href = b.closest('.figure').querySelector('img').src; a.download = b.dataset.img; a.click(); });
+  const csv = $('anCsv'); if (csv) csv.onclick = () => saveBlob(new Blob([tableCsv(j.table)], { type: 'text/csv' }), 'coacervation_ranking.csv');
+}
+$('anBuild').onclick = async () => {
+  const ids = anIds();
+  if (!ids.length) return say($('anMsg'), 'Tick or click at least one experiment first.', 'err');
+  if ($('anX').value === $('anY').value) return say($('anMsg'), 'Choose two different factors for the x and y axes.', 'err');
+  say($('anMsg'), `Building report for ${ids.length} experiment${ids.length === 1 ? '' : 's'}\u2026`);
+  $('anBuild').disabled = true;
+  try {
+    const j = await api('api/report', { experiment_ids: ids, x: $('anX').value, y: $('anY').value, when: $('anWhen').value, group_by: $('anGroup').value,
+      threshold: $('anThr').value, cutoff_min: $('anCut').value, ratios: $('anRatios').value, title: $('anTitle').value });
+    if (!j.ok) { say($('anMsg'), j.error || 'Could not build the report.', 'err'); return; }
+    say($('anMsg'), '', 'ok'); renderReport(j);
+    $('anReport').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } finally { $('anBuild').disabled = false; }
+};
 
-        // === TRANSMISSION PLOT FUNCTIONS ===
-        
-        async function generateTransmissionPlot() {
-            const select = document.getElementById('transmissionExperiment');
-            const experimentId = select.value;
-            
-            if (!experimentId) {
-                alert('Please select an experiment');
-                return;
-            }
-            
-            const selectedOption = select.options[select.selectedIndex];
-            const experimentName = selectedOption.textContent;
-            
-            document.getElementById('transmissionLoading').style.display = 'block';
-            document.getElementById('transmissionResults').style.display = 'none';
-            
-            log(`Generating transmission plot for ${experimentId}...`, 'info');
-            
-            try {
-                const response = await fetch('/api/analysis/transmission_plot', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({
-                        experiment_id: experimentId,
-                        experiment_name: experimentName
-                    })
-                });
-                
-                const result = await response.json();
-                
-                if (result.success) {
-                    const img = document.getElementById('transmissionImage');
-                    img.src = 'data:image/png;base64,' + result.image;
-                    document.getElementById('transmissionResults').style.display = 'block';
-                    log('✓ Transmission plot generated (all timepoints ≤60 min)', 'success');
-                } else {
-                    log('✗ Error: ' + result.error, 'error');
-                    if (result.traceback) {
-                        console.error(result.traceback);
-                    }
-                }
-            } catch (error) {
-                log('✗ Error generating transmission plot: ' + error, 'error');
-            } finally {
-                document.getElementById('transmissionLoading').style.display = 'none';
-            }
-        }
-        
-        function downloadTransmissionImage() {
-            const img = document.getElementById('transmissionImage');
-            const link = document.createElement('a');
-            link.href = img.src;
-            link.download = 'transmission_plot_' + new Date().getTime() + '.png';
-            link.click();
-        }
+/* ---------- 4. data & nexus ---------- */
+async function dtSelect() {
+  const id = $('dtExp').value; $('dtVerifyOut').innerHTML = ''; say($('dtMsg'), '');
+  if (!id) { $('dtInfo').innerHTML = '<span class="muted">Select an experiment.</span>'; return; }
+  const j = await api('api/experiment/' + encodeURIComponent(id)); const d = j.details || {};
+  if (!j.ok) { $('dtInfo').innerHTML = '<span class="muted">No details.</span>'; return; }
+  $('dtWs').value = d.worksheet_id || '';
+  const ids = d.stock_ids || {}, st = d.stocks || {};
+  const keys = ['SW1', 'PS1', 'PS2', 'AS1', 'AS2', 'AS3', 'ADD1'].filter(k => st[k] || ids[k]);
+  $('dtInfo').innerHTML = `<table><tbody><tr><th>Plan</th><td>${esc(d.plan_id || '\u2014 not linked')}</td><th>Worksheet</th><td>${esc(d.worksheet_id || '\u2014 not linked')}</td></tr>
+    <tr><th>Surfactant</th><td>${esc(d.surfactant)}</td><th>Polymer</th><td>${esc(d.polymer)}</td></tr>
+    <tr><th>Wells</th><td>${d.wells}</td><th>Hardness</th><td>${d.hardness_gpg ?? ''} gpg</td></tr></tbody></table>
+    <div class="group">Stocks</div><table><thead><tr><th>Stock</th><th>Conc.</th><th>Batch ID</th></tr></thead><tbody>` +
+    keys.map(k => `<tr><td>${k}</td><td>${st[k] != null ? num(st[k], 4) + (k === 'SW1' ? ' gpg' : '%') : ''}</td><td>${ids[k] ? esc(ids[k]) : '<span class="tag-bad">missing</span>'}</td></tr>`).join('') + '</tbody></table>';
+}
+$('dtExp').onchange = dtSelect;
+$('dtWsSave').onclick = async () => { const j = await api('api/worksheet', { experiment_id: $('dtExp').value, worksheet_id: $('dtWs').value }); say($('dtMsg'), j.ok ? 'Worksheet link saved.' : j.error, j.ok ? 'ok' : 'err'); if (j.ok) { loadExperiments(); dtSelect(); } };
+$('dtVerify').onclick = async () => {
+  say($('dtMsg'), 'Checking Nexus\u2026'); const j = await api('api/nexus/verify', { experiment_id: $('dtExp').value, worksheet_id: $('dtWs').value });
+  if (!j.ok) { say($('dtMsg'), j.error, 'err'); return; } say($('dtMsg'), '');
+  let h = '<table><thead><tr><th>ID</th><th>In Nexus?</th><th>Description</th></tr></thead><tbody>' +
+    Object.entries(j.batches || {}).map(([id, b]) => `<tr><td>${esc(id)}</td><td class="${b.found ? 'tag-ok' : 'tag-bad'}">${b.found ? 'found' : 'NOT FOUND'}</td><td>${esc(b.description)}</td></tr>`).join('');
+  if (j.worksheet) h += `<tr><td>${esc(j.worksheet.id)} (worksheet)</td><td class="${j.worksheet.found ? 'tag-ok' : 'tag-bad'}">${j.worksheet.found ? 'found' : 'NOT FOUND'}</td><td>${esc(j.worksheet.description || '')} ${esc(j.worksheet.status || '')}</td></tr>`;
+  $('dtVerifyOut').innerHTML = h + '</tbody></table>';
+};
+$('mdAll').onclick = () => document.querySelectorAll('.mdChk').forEach(c => c.checked = true);
+$('mdGo').onclick = async () => {
+  const ids = [...document.querySelectorAll('.mdChk:checked')].map(c => c.value);
+  const res = await fetch('api/export/modeling?threshold=' + encodeURIComponent($('mdThr').value) + (ids.length ? '&ids=' + encodeURIComponent(ids.join(',')) : ''));
+  if (!res.ok) { let e = 'Export failed.'; try { e = (await res.json()).error || e; } catch (x) {} return say($('mdMsg'), e, 'err'); }
+  saveBlob(await res.blob(), 'phase_diagram_modeling_dataset.csv'); say($('mdMsg'), ids.length ? `Exported ${ids.length} experiment(s).` : 'Exported all experiments.', 'ok');
+};
+async function clRefresh() {
+  const j = await api('api/blob/status'); const el = $('clStatus');
+  if (!j.ok) { say(el, j.error, 'err'); return; }
+  $('chipCloud').textContent = 'Cloud storage: ' + (j.configured ? 'connected' : 'not configured'); $('chipCloud').className = 'chip ' + (j.configured ? 'on' : 'off');
+  if (!j.configured) { say(el, 'Not configured. Deployed: provisioned by BeautyFast. Local: set BLOB_SAS_URL / AZURE_BLOB_CONTAINER_NAME in .env.', 'err'); $('clBody').style.display = 'none'; return; }
+  say(el, `Connected (${j.container_name || 'container'}).`, 'ok'); $('clBody').style.display = '';
+  $('clList').innerHTML = j.experiments.length ? '<table><thead><tr><th>Experiment</th><th>Name</th><th>Worksheet</th><th>Plan</th><th>Rows</th><th>Uploaded</th><th></th></tr></thead><tbody>' +
+    j.experiments.map(r => `<tr><td>${esc(r.Experiment_ID)}</td><td>${esc(r.Experiment_Name)}</td><td>${esc(r.Nexus_Worksheet_ID || '')}</td><td>${esc(r.Plan_ID || '')}</td><td>${r.Measurement_Rows}</td><td>${esc(r.Upload_UTC)}</td><td><button class="ghost clDel" data-id="${esc(r.Experiment_ID)}" style="padding:2px 8px">Delete</button></td></tr>`).join('') + '</tbody></table>' : '<span class="muted">Nothing saved to the cloud yet.</span>';
+  document.querySelectorAll('.clDel').forEach(b => b.onclick = async () => { if (confirm('Delete ' + b.dataset.id + ' from cloud storage? Local data is kept.')) { await api('api/blob/delete', { experiment_id: b.dataset.id }); clRefresh(); } });
+}
+$('clUp').onclick = async () => { const j = await api('api/blob/upload', { experiment_id: $('clExp').value }); say($('clMsg'), j.ok ? 'Saved to cloud storage.' : (j.message || j.error), j.ok ? 'ok' : 'err'); clRefresh(); };
+$('clView').onclick = async () => { const j = await api('api/blob/preview'); if (!j.ok) return say($('clMsg'), j.error, 'err'); say($('clMsg'), `${j.total} rows stored (showing 25).`, 'ok');
+  $('clPrev').innerHTML = '<table><thead><tr>' + j.columns.slice(0, 14).map(c => `<th>${esc(c)}</th>`).join('') + '</tr></thead><tbody>' + j.rows.map(r => '<tr>' + j.columns.slice(0, 14).map(c => `<td>${esc(r[c])}</td>`).join('') + '</tr>').join('') + '</tbody></table>'; };
+$('clDl').onclick = () => { location.href = 'api/blob/download'; };
 
-        // === DILUTION CURVE FUNCTIONS ===
-
-        async function loadDilutionTimepoints() {
-            const experimentId = document.getElementById('dilutionExperiment').value;
-            const select = document.getElementById('dilutionTimepoint');
-            select.innerHTML = '<option value="">-- Select Timepoint --</option>';
-            if (!experimentId) return;
-            try {
-                const response = await fetch('/api/analysis/get_timepoints', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({experiment_id: experimentId})
-                });
-                const result = await response.json();
-                if (result.success) {
-                    result.timepoints.forEach(tp => {
-                        const opt = document.createElement('option');
-                        opt.value = tp.timepoint_minutes;
-                        opt.textContent = `${tp.timepoint_minutes.toFixed(1)} min (${tp.wells} wells)`;
-                        select.appendChild(opt);
-                    });
-                    // Auto-select last (most likely near-equilibrium)
-                    if (select.options.length > 1)
-                        select.selectedIndex = select.options.length - 1;
-                }
-            } catch (e) {
-                log('\u2717 Could not load timepoints: ' + e, 'error');
-            }
-        }
-
-        async function generateDilutionCurves() {
-            const experimentId = document.getElementById('dilutionExperiment').value;
-            const timepoint = parseFloat(document.getElementById('dilutionTimepoint').value);
-
-            if (!experimentId) { alert('Please select an experiment'); return; }
-            if (isNaN(timepoint)) { alert('Please select a timepoint'); return; }
-
-            const ratios = [8, 10, 12, 15].filter(r =>
-                document.getElementById('ratio_' + r).checked);
-            if (ratios.length === 0) { alert('Select at least one ratio'); return; }
-
-            document.getElementById('dilutionLoading').style.display = 'block';
-            document.getElementById('dilutionResults').style.display = 'none';
-            log(`Generating dilution curves for ${experimentId} at t=${timepoint} min...`, 'info');
-
-            try {
-                const response = await fetch('/api/analysis/dilution_curves', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({
-                        experiment_id: experimentId,
-                        timepoint: timepoint,
-                        ratios: ratios
-                    })
-                });
-                const result = await response.json();
-                if (result.success) {
-                    const img = document.getElementById('dilutionImage');
-                    img.src = 'data:image/png;base64,' + result.image;
-                    document.getElementById('dilutionResultsTitle').textContent =
-                        `Dilution (\u0025T) Curves \u2014 t=${timepoint.toFixed(1)} min`;
-                    document.getElementById('dilutionResults').style.display = 'block';
-                    log('\u2713 Dilution curves generated', 'success');
-                } else {
-                    log('\u2717 Error: ' + result.error, 'error');
-                    if (result.traceback) console.error(result.traceback);
-                }
-            } catch (e) {
-                log('\u2717 Error generating dilution curves: ' + e, 'error');
-            } finally {
-                document.getElementById('dilutionLoading').style.display = 'none';
-            }
-        }
-
-        function downloadDilutionImage() {
-            const img = document.getElementById('dilutionImage');
-            const link = document.createElement('a');
-            link.href = img.src;
-            link.download = 'dilution_curves_' + new Date().getTime() + '.png';
-            link.click();
-        }
-
-        // === DELETE EXPERIMENT ===
-        
-        async function deleteExperiment(experimentId, experimentName) {
-            if (!confirm(`Are you sure you want to delete experiment "${experimentName}"?\n\nThis will permanently delete all measurements for this experiment. This action cannot be undone.`)) {
-                return;
-            }
-            
-            log(`Deleting experiment ${experimentId}...`, 'info');
-            
-            try {
-                const response = await fetch('/api/delete_experiment', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({experiment_id: experimentId})
-                });
-                
-                const result = await response.json();
-                
-                if (result.success) {
-                    log('✓ ' + result.message, 'success');
-                    checkDatabase();
-                    loadAnalysisExperiments();
-                } else {
-                    log('✗ Error: ' + result.error, 'error');
-                }
-            } catch (error) {
-                log('✗ Failed to delete experiment: ' + error, 'error');
-            }
-        }
-
-        // === QUERY TAB FUNCTIONS ===
-        
-        async function queryData(event) {
-            event.preventDefault();
-            
-            const queryData = {
-                experiment_id: document.getElementById('queryExperimentId').value,
-                surfactant: document.getElementById('querySurfactant').value,
-                polymer: document.getElementById('queryPolymer').value,
-                min_timepoint: document.getElementById('queryMinTimepoint').value,
-                water_hardness: document.getElementById('queryWaterHardness').value
-            };
-            
-            log('Querying database...', 'info');
-            
-            try {
-                const response = await fetch('/api/query_experiment', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify(queryData)
-                });
-                
-                const result = await response.json();
-                
-                if (result.success) {
-                    const resultsDiv = document.getElementById('queryResults');
-                    const resultsContent = document.getElementById('queryResultsContent');
-                    
-                    if (result.row_count === 0) {
-                        resultsContent.innerHTML = '<p>No data found matching criteria</p>';
-                        log('⚠ No results found', 'warning');
-                    } else {
-                        resultsContent.innerHTML = `
-                            <p><strong>Found ${result.row_count} measurements</strong></p>
-                            <a href="/api/download_csv" class="btn btn-primary" download>Download CSV</a>
-                            <div class="table-container">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            ${result.columns.slice(0, 10).map(col => `<th>${col}</th>`).join('')}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        ${result.preview.map(row => `
-                                            <tr>
-                                                ${result.columns.slice(0, 10).map(col => `<td>${row[col] !== null ? row[col] : ''}</td>`).join('')}
-                                            </tr>
-                                        `).join('')}
-                                    </tbody>
-                                </table>
-                            </div>
-                            <p><small>Showing first 10 rows and columns. Download CSV for full data.</small></p>
-                        `;
-                        log(`✓ Query returned ${result.row_count} rows`, 'success');
-                    }
-                    
-                    resultsDiv.style.display = 'block';
-                } else {
-                    log('✗ Query error: ' + result.error, 'error');
-                }
-            } catch (error) {
-                log('✗ Query failed: ' + error, 'error');
-            }
-        }
-
-        // ============================================
-        // EXPORT FUNCTIONS
-        // ============================================
-        
-        async function loadExportSummary() {
-            try {
-                const response = await fetch('/api/export/get_summary');
-                const result = await response.json();
-                
-                if (result.success) {
-                    const stats = result.stats;
-                    const summaryContent = document.getElementById('exportSummaryContent');
-                    
-                    summaryContent.innerHTML = `
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 15px;">
-                            <div class="stat-box">
-                                <strong>${stats.total_records.toLocaleString()}</strong>
-                                <span>Total Records</span>
-                            </div>
-                            <div class="stat-box">
-                                <strong>${stats.n_experiments}</strong>
-                                <span>Experiments</span>
-                            </div>
-                            <div class="stat-box">
-                                <strong>${stats.n_surfactants}</strong>
-                                <span>Surfactants</span>
-                            </div>
-                            <div class="stat-box">
-                                <strong>${stats.n_polymers}</strong>
-                                <span>Polymers</span>
-                            </div>
-                            <div class="stat-box">
-                                <strong>${stats.min_time} - ${stats.max_time}</strong>
-                                <span>Time Range (min)</span>
-                            </div>
-                        </div>
-                    `;
-                    
-                    // Populate filter dropdowns
-                    const surfactantSelect = document.getElementById('exportSurfactant');
-                    surfactantSelect.innerHTML = result.surfactants.map(s => 
-                        `<option value="${s}">${s}</option>`
-                    ).join('');
-                    
-                    const polymerSelect = document.getElementById('exportPolymer');
-                    polymerSelect.innerHTML = result.polymers.map(p => 
-                        `<option value="${p}">${p}</option>`
-                    ).join('');
-                    
-                    const experimentsSelect = document.getElementById('exportExperiments');
-                    experimentsSelect.innerHTML = result.experiments.map(e => 
-                        `<option value="${e.experiment_id}">${e.experiment_name} (${e.records} records)</option>`
-                    ).join('');
-                    
-                    log('✓ Export summary loaded', 'success');
-                } else {
-                    document.getElementById('exportSummaryContent').innerHTML = 
-                        '<p style="color: #ff6b6b;">Error loading summary: ' + result.error + '</p>';
-                }
-            } catch (error) {
-                document.getElementById('exportSummaryContent').innerHTML = 
-                    '<p style="color: #ff6b6b;">Failed to load export summary</p>';
-            }
-        }
-        
-        async function downloadExport() {
-            const format = document.getElementById('exportFormat').value;
-            const includeDerived = document.getElementById('exportDerived').value === 'true';
-            
-            // Get selected filters
-            const surfactants = Array.from(document.getElementById('exportSurfactant').selectedOptions)
-                .map(o => o.value);
-            const polymers = Array.from(document.getElementById('exportPolymer').selectedOptions)
-                .map(o => o.value);
-            const experiments = Array.from(document.getElementById('exportExperiments').selectedOptions)
-                .map(o => o.value);
-            
-            const minTime = document.getElementById('exportMinTime').value || null;
-            const maxTime = document.getElementById('exportMaxTime').value || null;
-            
-            log(`Preparing ${format.toUpperCase()} export...`, 'info');
-            
-            try {
-                const response = await fetch('/api/export/download', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({
-                        format: format,
-                        experiment_ids: experiments,
-                        surfactants: surfactants,
-                        polymers: polymers,
-                        min_timepoint: minTime,
-                        max_timepoint: maxTime,
-                        include_derived: includeDerived
-                    })
-                });
-                
-                if (response.ok) {
-                    // Download the file
-                    const blob = await response.blob();
-                    const url = window.URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    
-                    // Get filename from Content-Disposition header or use default
-                    const contentDisposition = response.headers.get('Content-Disposition');
-                    let filename = `export.${format}`;
-                    if (contentDisposition) {
-                        const match = contentDisposition.match(/filename="?([^"]+)"?/);
-                        if (match) filename = match[1];
-                    }
-                    
-                    a.download = filename;
-                    document.body.appendChild(a);
-                    a.click();
-                    window.URL.revokeObjectURL(url);
-                    a.remove();
-                    
-                    log(`✓ Export downloaded: ${filename}`, 'success');
-                } else {
-                    const error = await response.json();
-                    log(`✗ Export failed: ${error.error}`, 'error');
-                }
-            } catch (error) {
-                log(`✗ Export failed: ${error}`, 'error');
-            }
-        }
-        
-        async function downloadMLExport() {
-            const target = document.getElementById('mlTarget').value;
-            const timeFilter = document.getElementById('mlTimeFilter').value;
-            
-            // Get selected experiments if any
-            const experiments = Array.from(document.getElementById('exportExperiments').selectedOptions)
-                .map(o => o.value);
-            
-            log(`Preparing ML-ready export (target: ${target}, time: ${timeFilter})...`, 'info');
-            
-            try {
-                const response = await fetch('/api/export/ml_ready', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({
-                        target: target,
-                        time_filter: timeFilter,
-                        experiment_ids: experiments
-                    })
-                });
-                
-                if (response.ok) {
-                    const blob = await response.blob();
-                    const url = window.URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    
-                    const contentDisposition = response.headers.get('Content-Disposition');
-                    let filename = 'ml_export.zip';
-                    if (contentDisposition) {
-                        const match = contentDisposition.match(/filename="?([^"]+)"?/);
-                        if (match) filename = match[1];
-                    }
-                    
-                    a.download = filename;
-                    document.body.appendChild(a);
-                    a.click();
-                    window.URL.revokeObjectURL(url);
-                    a.remove();
-                    
-                    log(`✓ ML-ready package downloaded: ${filename}`, 'success');
-                } else {
-                    const error = await response.json();
-                    log(`✗ ML export failed: ${error.error}`, 'error');
-                }
-            } catch (error) {
-                log(`✗ ML export failed: ${error}`, 'error');
-            }
-        }
-    </script>
+/* ---------- start ---------- */
+(async () => {
+  const n = await api('api/nexus/status');
+  $('chipNexus').textContent = 'Nexus: ' + (n.ready ? 'ready' : 'not connected'); $('chipNexus').className = 'chip ' + (n.ready ? 'on' : 'off');
+  $('chipNexus').title = n.ready ? '' : 'Add DATABRICKS_ACCESS_TOKEN to .env (local) to enable Nexus verification.';
+  await loadExperiments(); await loadPlans(); clRefresh();
+})();
+</script>
 </body>
 </html>

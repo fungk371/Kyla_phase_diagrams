@@ -1,20 +1,15 @@
 # BeautyFast build settings. BeautyFast reads this file from your GitHub repo when it builds your app.
-name: "Kyla Phase Diagrams"
+name: "Coacervation Phase Diagrams"
 app_type: "flask"  # streamlit, flask, fastapi, nodejs
-runtime: "python-3.12"  # python-3.8, python-3.10, python-3.12, python-3.14, node-18, node-20, node-22, node-23
-startup_command: "gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 4 --timeout 300 app:app"
+runtime: "python-3.12"
+startup_command: "gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 1 --timeout 300 app:app"
 port: 5000  # must match the port in startup_command
-description: ""
-data_classification: "business_use"  # or "hir" (Highly Restricted, e.g. BOM data; needs authorized_groups)
+# github_url: add the new repo's URL here once it exists, e.g. "https://github.com/procter-gamble/Kyla_phase_diagrams"
+description: "Plan, run, upload and analyze coacervation phase-diagram experiments: maps, summaries, rankings, dilution curves."
+data_classification: "business_use"  # or "hir" (Highly Restricted; needs authorized_groups)
 
-# Optional catalog tags. Ask the app owner which apply; "bf tags" lists the allowed values.
-# business_unit: ["Hair Care"]   # e.g. All Beauty, Hair Care, Personal Care, Skin Care
-# function: ["Formulation"]      # e.g. Beauty Revealed, Formulation, Packaging, Process, Products Research
-# tags: ["stability"]
+business_unit: ["All Beauty"]
+function: ["Beauty Revealed"]
 
-# Non-secret settings, available to the app as environment variables. Secrets go in .env instead:
-env: {PHASE_DB_PATH: "/tmp/phase_diagrams.db", MPLCONFIGDIR: "/tmp/matplotlib"}
-
-# Folders the app writes to while running (contents are lost on restart):
-# writable_paths:
-#   - "/tmp/uploads"
+# Non-secret settings, available to the app as environment variables. Secrets go in .env instead.
+env: {PHASE_DATA_DIR: "/tmp/phasediagram", MPLCONFIGDIR: "/tmp/matplotlib", DATABRICKS_SERVER_HOSTNAME: "adb-7620231096555687.7.azuredatabricks.net", DATABRICKS_HTTP_PATH: "/sql/1.0/warehouses/dafdca59f4814dd3"}

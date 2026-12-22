@@ -1,70 +1,18 @@
-# Secrets
-.env
-
-# Python
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-
-# Virtual Environment
-phase/
-venv/
-env/
-
-# Database files
+.env
+*.env
+!.env.example
 *.db
-*.sqlite
-*.sqlite3
+*.db.bak
+# Private app state lives in BeautyFast storage, not GitHub.
+/phase_meta.json
+/phase_nexus_links.json
+/phase_plans.json
+/phase_plan_links.json
+/phase_tags.json
+/uploads/
+/exports/
+/phase_preps.json
 
-# Generated presentations and outputs
-*.pptx
-analysis/
-presentations/
-
-# Test and check scripts
-check_*.py
-test_*.py
-example.py
-
-# Temporary analysis scripts
-_tmp*.py
-_tmp_*.py
-analyze_pipetting_improvement.py
-
-# LaTeX build artifacts
-*.aux
-*.bbl
-*.bcf
-*.blg
-*.fdb_latexmk
-*.fls
-*.run.xml
-build_progress.log
-
-# Build logs and generated report intermediates
-Reports/**/*.log
-Reports/**/*.out
-Reports/*.log
-Reports/*.out
-Reports/*.csv
-Reports/*.json
-Reports/*.txt
-analysis_output/
-equilibrium_data.csv
-diagram.png
-
-# Data files
-*.xlsx
-data/*.txt
-data/*.csv
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# OS
-.DS_Store
-Thumbs.db
+.pytest_cache/

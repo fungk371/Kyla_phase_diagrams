@@ -1,3 +1,0 @@
-representative_systems=18
-common_cutoff_min=46
-latex_status=compiled

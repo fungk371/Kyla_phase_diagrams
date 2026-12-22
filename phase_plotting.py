@@ -5,7 +5,7 @@ Ensures consistent visualization across both interfaces.
 
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.ticker import FixedLocator, FuncFormatter
+from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter
 from matplotlib.colors import ListedColormap, BoundaryNorm
 import matplotlib.patches as mpatches
 from scipy.interpolate import Rbf, griddata
@@ -95,24 +95,30 @@ def plot_continuous_map(ax, AS_grid, PS_grid, trans_grid, data, threshold,
                         surfactant, polymer, fg_color='black', bg_light='white', 
                         fig=None):
     """Plot continuous transmission map with contour lines."""
-    # Contour levels
-    contourf_levels = np.linspace(35, 95, 21)
+    # Contour levels — shared 0-100% transmission scale
+    contourf_levels = np.linspace(0, 100, 21)
     contourf = ax.contourf(AS_grid, PS_grid, trans_grid, levels=contourf_levels, 
-                           cmap='RdYlGn', alpha=0.8)
+                           cmap='RdYlGn', alpha=0.85, vmin=0, vmax=100, extend='both')
     
     contour_lines = ax.contour(AS_grid, PS_grid, trans_grid, levels=[threshold],
-                               colors='black', linewidths=1.5, linestyles='-')
-    ax.clabel(contour_lines, inline=True, fontsize=8, fmt='%d%%')
+                               colors='black', linewidths=2.0, linestyles='-',
+                               antialiased=True)
     
     scatter = ax.scatter(data['surfactant_pct'], data['polymer_pct'],
                        c=data['transmission_pct'], s=15, cmap='RdYlGn',
-                       edgecolors='black', linewidth=0.3, alpha=0.6, vmin=35, vmax=95)
+                       edgecolors='black', linewidth=0.3, alpha=0.6, vmin=0, vmax=100)
     
-    ax.set_xlabel(f'{surfactant} Concentration (%)', fontsize=10, fontweight='bold')
-    ax.set_ylabel(f'{polymer} Concentration (%)', fontsize=10, fontweight='bold')
+    ax.set_xlabel(f'{surfactant} concentration (%)', fontsize=10, fontweight='bold')
+    ax.set_ylabel(f'{polymer} concentration (%)', fontsize=10, fontweight='bold')
     ax.set_title('Continuous Transmission Map', fontsize=11, fontweight='bold')
     ax.set_xscale('log')
     ax.set_yscale('log')
+    # Tight limits to the measured range (like the reference figures)
+    try:
+        ax.set_xlim(float(data['surfactant_pct'].min()), float(data['surfactant_pct'].max()))
+        ax.set_ylim(float(data['polymer_pct'].min()), float(data['polymer_pct'].max()))
+    except Exception:  # noqa: BLE001
+        pass
     
     # Tick locations
     x_ticks = [0.1, 0.2, 0.5, 1.0, 2.0, 5.0]
@@ -122,6 +128,8 @@ def plot_continuous_map(ax, AS_grid, PS_grid, trans_grid, data, threshold,
     ax.yaxis.set_major_locator(FixedLocator(y_ticks))
     ax.xaxis.set_major_formatter(FuncFormatter(lambda x, p: f'{x:.3g}'))
     ax.yaxis.set_major_formatter(FuncFormatter(lambda y, p: f'{y:.3g}'))
+    ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.yaxis.set_minor_formatter(NullFormatter())
     
     ax.grid(True, alpha=0.3, which='both')
     ax.minorticks_on()
@@ -143,17 +151,22 @@ def plot_binary_boundary(ax, AS_grid, PS_grid, trans_grid, data, threshold,
     
     # Smooth contour with anti-aliasing
     contour_thresh = ax.contour(AS_grid, PS_grid, trans_grid, levels=[threshold],
-                                colors='black', linewidths=2.5, antialiased=True)
+                                colors='black', linewidths=2.0, antialiased=True)
     # Add filled contour bands for clarity
     ax.contourf(AS_grid, PS_grid, trans_grid, levels=[35, threshold, 95],
                colors=['#e74c3c', '#2ecc71'], alpha=0.15, antialiased=True)
-    ax.clabel(contour_thresh, inline=True, fontsize=10, fmt=f'{threshold:.0f}%% Boundary')
     
-    ax.set_xlabel(f'{surfactant} Concentration (%)', fontsize=10, fontweight='bold')
-    ax.set_ylabel(f'{polymer} Concentration (%)', fontsize=10, fontweight='bold')
+    ax.set_xlabel(f'{surfactant} concentration (%)', fontsize=10, fontweight='bold')
+    ax.set_ylabel(f'{polymer} concentration (%)', fontsize=10, fontweight='bold')
     ax.set_title(f'Binary Phase Boundary ({threshold:.0f}% Threshold)', fontsize=11, fontweight='bold')
     ax.set_xscale('log')
     ax.set_yscale('log')
+    # Tight limits to the measured range (like the reference figures)
+    try:
+        ax.set_xlim(float(data['surfactant_pct'].min()), float(data['surfactant_pct'].max()))
+        ax.set_ylim(float(data['polymer_pct'].min()), float(data['polymer_pct'].max()))
+    except Exception:  # noqa: BLE001
+        pass
     
     # Tick locations
     x_ticks = [0.1, 0.2, 0.5, 1.0, 2.0, 5.0]
@@ -163,6 +176,8 @@ def plot_binary_boundary(ax, AS_grid, PS_grid, trans_grid, data, threshold,
     ax.yaxis.set_major_locator(FixedLocator(y_ticks))
     ax.xaxis.set_major_formatter(FuncFormatter(lambda x, p: f'{x:.3g}'))
     ax.yaxis.set_major_formatter(FuncFormatter(lambda y, p: f'{y:.3g}'))
+    ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.yaxis.set_minor_formatter(NullFormatter())
     
     ax.grid(True, alpha=0.3, which='both')
     ax.minorticks_on()
