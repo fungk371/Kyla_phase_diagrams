@@ -19,6 +19,21 @@
   .step small { display:block; font-weight:500; font-size:12px; opacity:.8; margin-top:2px; }
   .step:hover { background:var(--tint); border-color:var(--ocean); }
   .step.active { background:var(--ocean); border-color:var(--ocean); color:#fff; }
+  .step .pill { margin-left:6px; font-size:10px; vertical-align:middle; }
+  .step.active .pill { background:rgba(255,255,255,.25); color:#fff; }
+  .substeps { display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:8px 24px; background:var(--tint); border-bottom:1px solid var(--line); }
+  .substeps[hidden] { display:none; }
+  .substeps .stat { margin-right:8px; }
+  .substep { width:auto; padding:6px 14px; border-radius:16px; border:1px solid var(--ocean); background:#fff; color:var(--blue); font-weight:600; cursor:pointer; }
+  .substep.active { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .gcards { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; margin-top:8px; }
+  .gcard b { color:var(--blue); } .gcard p { margin:4px 0 0; font-size:13px; line-height:1.5; color:#33414E; }
+  .flow { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-top:6px; }
+  .fstep { border:1px solid var(--line); border-top:3px solid var(--ocean); border-radius:8px; padding:10px 12px; background:#fbfcfe; }
+  .fstep .no { display:inline-block; background:var(--ocean); color:#fff; border-radius:50%; width:20px; height:20px; text-align:center; line-height:20px; font-size:11px; font-weight:700; margin-right:6px; }
+  .fstep p { margin:6px 0 0; font-size:12.5px; line-height:1.5; color:#33414E; }
+  .twocol { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:18px; } .twocol h3 { margin:0 0 4px; font-size:14px; color:var(--blue); }
+  .guide td, code { font-size:12.5px; } code { background:var(--tint); padding:1px 5px; border-radius:4px; }
   .stk { border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:10px; background:#fbfcfe; }
   .stk h3 { margin:0 0 6px; font-size:13px; color:var(--blue); display:flex; justify-content:space-between; align-items:center; }
   .stk h3 button { width:auto; padding:3px 10px; font-size:12px; }
@@ -83,21 +98,111 @@
   <div class="chips"><span class="chip" id="chipNexus">Nexus: checking&hellip;</span><span class="chip" id="chipCloud">Cloud storage: checking&hellip;</span></div>
 </header>
 
-<div class="intro" id="siteIntro" style="border-top:0;"><b>What this site is for:</b> the <b>Automated High-Throughput Hamilton STAR %T method</b>. A Hamilton STAR liquid handler dispenses
-  a plate of compositions (two factors varied at a time: surfactant, co-surfactant, polymer, salt, pH &hellip;), a plate reader measures transmission (%T at 600 nm) over time, and this site
-  plans the plate, stores the reads, maps where coacervation forms, ranks the systems and builds a downloadable report.</div>
-
 <div class="steps" id="steps">
-  <button class="step active" data-panel="plan">1 &middot; Plan<small>Goals, stocks &amp; batch IDs &rarr; input sheet</small></button>
-  <button class="step" data-panel="prepare">2 &middot; Prepare<small>Stock solutions: how much to weigh</small></button>
-  <button class="step" data-panel="upload">3 &middot; Upload results<small>Zip folders or files from the lab</small></button>
-  <button class="step" data-panel="library">4 &middot; Library<small>Organize by type, polymer, pH, water, tags</small></button>
-  <button class="step" data-panel="analyze">5 &middot; Analyze<small>Phase maps, summary, ranking, dilution curves</small></button>
-  <button class="step" data-panel="data">6 &middot; Data &amp; Nexus<small>Traceability, cloud, modeling export</small></button>
+  <button class="step active" data-top="guide">Guide<small>What this is and how to use it</small></button>
+  <button class="step" data-top="analyze">Analyze<small>Phase maps, summary, ranking, report</small></button>
+  <button class="step" data-top="manage" id="topManage">Manage data <span class="pill">method owner</span><small>Plan, prepare, upload, library, Nexus</small></button>
+</div>
+<div class="substeps" id="substeps" hidden>
+  <span class="stat">Only the method owner can add or change data.</span>
+  <button class="substep" data-panel="plan">Plan</button>
+  <button class="substep" data-panel="prepare">Prepare stocks</button>
+  <button class="substep" data-panel="upload">Upload results</button>
+  <button class="substep" data-panel="library">Library</button>
+  <button class="substep" data-panel="data">Data &amp; Nexus</button>
 </div>
 
+<!-- ===================== GUIDE ===================== -->
+<section id="panel-guide" class="panel">
+  <div class="intro"><b>Guide:</b> what this site is for, how the equipment works and how to use each tab. Anyone can use <b>Analyze</b>; <b>Manage data</b> is for the method owner.</div>
+  <div class="content one">
+    <div class="card">
+      <h2>What this site is for</h2>
+      <div class="gcards">
+        <div class="gcard"><b>1 &middot; See where coacervation forms</b><p>A phase map of transmission (%T) over any two factors that were varied: surfactant, co-surfactant, polymer, salt, pH &hellip; Low %T means turbid (coacervated).</p></div>
+        <div class="gcard"><b>2 &middot; Compare systems quickly</b><p>Rank experiments, see what organises the response (polymer, surfactant, pH &hellip;), and read dilution-curve analogues and kinetics.</p></div>
+        <div class="gcard"><b>3 &middot; Take it with you</b><p>A plain-language summary and a downloadable Word report. Every experiment keeps its batch IDs, so results trace back to Nexus.</p></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>The Automated High-Throughput Hamilton STAR %T method</h2>
+      <p class="sub">Every map on this site comes from one automated workflow, so results from different people, days and formulas are directly comparable.</p>
+      <div class="flow">
+        <div class="fstep"><span class="no">1</span><b>Plan</b><p>Enter the concentration ranges and stocks. The site builds the <i>Volumes</i> / <i>Test Solutions</i> workbook for the lab computer.</p></div>
+        <div class="fstep"><span class="no">2</span><b>Hamilton STAR</b><p>Dispenses water, polymer, surfactant and any additive into two 96-well plates (192 compositions). Venus method <code>Surf_Phase_Diagram_v1.1</code>.</p></div>
+        <div class="fstep"><span class="no">3</span><b>Plate reader</b><p>Molecular Devices SpectraMax M2e reads transmission at 600 nm, about 10 reads over roughly 70 minutes.</p></div>
+        <div class="fstep"><span class="no">4</span><b>This site</b><p>The reads are uploaded, linked to batch IDs, mapped, ranked and turned into a report.</p></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Equipment setup and method at a glance</h2>
+      <table>
+        <tr><th style="width:26%">Liquid handler</th><td>Hamilton STAR, Venus method <code>Surf_Phase_Diagram_v1.1</code></td></tr>
+        <tr><th>Plate reader</th><td>Molecular Devices SpectraMax M2e, protocol <code>AP_ACTIVE_192_Wel_Read_37_V2.spr</code>, absorbance/transmission at 600 nm</td></tr>
+        <tr><th>Plates</th><td>96-well plates, two per experiment = 192 wells; every well totals 250 &micro;L (the default)</td></tr>
+        <tr><th>Default design</th><td>16 levels of the first factor &times; 12 levels of the second (192 compositions), log-spaced, e.g. surfactant 0.14&ndash;5 % and polymer 0.004&ndash;0.1 %</td></tr>
+        <tr><th>Deck positions</th><td><b>SW1</b> water &middot; <b>PS1, PS2</b> polymer stocks (dilute, concentrated) &middot; <b>AS1, AS2, AS3</b> surfactant stocks &middot; <b>ADD1</b> additive (salt, carbomer &hellip;)</td></tr>
+        <tr><th>Why two stocks per factor</th><td>The dilute stock covers the low levels and the concentrated stock the high levels, so every dispensed volume is at least 4 &micro;L. The Plan tab checks this.</td></tr>
+        <tr><th>Water</th><td>Dilution water is set by hardness (7 gpg by default). Water fills each well to its final volume.</td></tr>
+        <tr><th>Reads</th><td>About 10 reads; one full 192-well snapshot about every 7&ndash;8 minutes</td></tr>
+        <tr><th>Output</th><td>Transmission <code>.txt</code> files from the plate reader plus the planning workbook, uploaded on the Manage data tab</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>How to use it</h2>
+      <div class="twocol">
+        <div>
+          <h3>Everyone: Analyze</h3>
+          <ol class="how">
+            <li>Open <b>Analyze</b>. Search or filter the experiments (polymer, surfactant, pH, water, type, tag) and tick the ones to look at.</li>
+            <li>Choose the two factors for the map axes. The usual choice is surfactant &times; polymer; other varied factors appear automatically.</li>
+            <li>Choose when to read each map: at its own <b>t95</b> (equilibrium), its last read, or a common time.</li>
+            <li>Press <b>Build report</b>. Read the summary, maps, ranking, dilution curves and kinetics.</li>
+            <li>Press <b>Download report (.docx)</b> for a Word file, or download the ranking as CSV.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Method owner: Manage data</h3>
+          <ol class="how">
+            <li><b>Plan</b>: ranges, stocks and batch IDs &rarr; the input workbook for the Hamilton.</li>
+            <li><b>Prepare stocks</b>: how much of each stock to weigh.</li>
+            <li>Run the plate on the Hamilton STAR and the plate reader.</li>
+            <li><b>Upload results</b>: drop the transmission files and workbook; the experiment is named automatically.</li>
+            <li><b>Library</b>: check names, pH and tags. <b>Data &amp; Nexus</b>: verify batch IDs, cloud storage and modeling export.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Reading the results</h2>
+      <table>
+        <tr><th style="width:26%">%T (transmission)</th><td>Light passing through the well at 600 nm. Low %T = turbid.</td></tr>
+        <tr><th>Precipitated well</th><td>A well below the threshold (75 %T by default). The map shows a black line where %T crosses it.</td></tr>
+        <tr><th>Precipitated %</th><td>Share of wells that are precipitated: how <i>broad</i> the coacervation region is.</td></tr>
+        <tr><th>Strength</th><td>Average turbidity (100 &minus; %T) of the precipitated wells only: how <i>strong</i> it is.</td></tr>
+        <tr><th>Mean %T</th><td>Average transmission over all wells.</td></tr>
+        <tr><th>t95</th><td>Minutes until the plate-average %T reaches 95 % of its final value: how <i>fast</i> the response settles. A system slower than the common cutoff (46 min) is still developing at that time.</td></tr>
+        <tr><th>Response</th><td>Negligible &lt;5 %, Limited &lt;25 %, Moderate &lt;50 %, Broad &ge;50 % of wells precipitated.</td></tr>
+        <tr><th>Dilution-curve analogues</th><td>A line through the map at a fixed ratio of the two factors while both are diluted, like a rinse.</td></tr>
+        <tr><th>What organises the response</th><td>How much of the spread in precipitated % is explained by polymer, surfactant, pH &hellip; A guide, not proof, because groupings overlap.</td></tr>
+        <tr><th>Limits</th><td>An optical screen of clear solutions. It shows where and how strongly turbidity develops, not what the precipitate is. Maps are interpolated between wells.</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Naming standard</h2>
+      <p class="sub">Name = <code>&lt;surfactant system&gt; x &lt;polymer&gt;</code>, e.g. <code>SLS x N3196</code> or <code>8/7/2 SLE3S SLS CAPB x JR30M</code>. The description holds the run date, blend, polymer, pH, water and notes. A repeat of the same composition is called <i>(run 2)</i>.</p>
+      <p class="sub" style="margin:0;">Questions or want your samples run? Contact <b>Kyla Fung</b>, <a href="mailto:fung.k.1@pg.com">fung.k.1@pg.com</a> (Beauty Analytical Sciences).</p>
+    </div>
+  </div>
+</section>
+
 <!-- ===================== 1. PLAN ===================== -->
-<section id="panel-plan" class="panel">
+<section id="panel-plan" class="panel" hidden>
   <div class="intro"><b>How it works:</b> state what you want to learn (concentration ranges) and what stocks you have; the app calculates every well&rsquo;s volume
     (<code>volume = target % &times; well volume &divide; stock %</code>, water fills the rest), checks pipetting limits, and builds the workbook for the lab computer.
     Paste each stock&rsquo;s <b>FIS / Nexus Batch ID</b> so every experiment is traceable. <b>Save the plan</b> so results link back to it.</div>
@@ -375,15 +480,22 @@ function showImage(el, b64, name) {
   el.querySelector('button').onclick = () => { const a = document.createElement('a'); a.href = 'data:image/png;base64,' + b64; a.download = name; a.click(); };
 }
 
-/* ---------- navigation ---------- */
+/* ---------- navigation: Guide | Analyze | Manage data (Plan, Prepare, Upload, Library, Data & Nexus) ---------- */
+const MANAGE_PANELS = ['plan', 'prepare', 'upload', 'library', 'data'];
+let lastManage = 'plan';
 function show(panel) {
-  document.querySelectorAll('.step').forEach(b => b.classList.toggle('active', b.dataset.panel === panel));
+  const top = MANAGE_PANELS.includes(panel) ? 'manage' : panel;
+  if (top === 'manage') lastManage = panel;
+  document.querySelectorAll('.step').forEach(b => b.classList.toggle('active', b.dataset.top === top));
+  $('substeps').hidden = top !== 'manage';
+  document.querySelectorAll('.substep').forEach(b => b.classList.toggle('active', b.dataset.panel === panel));
   document.querySelectorAll('.panel').forEach(p => p.hidden = p.id !== 'panel-' + panel);
   if (panel === 'upload') loadPlans();
   if (panel === 'prepare') psLoadSaved();
   if (panel === 'data') { clRefresh(); dtSelect(); }
 }
-document.querySelectorAll('.step').forEach(b => b.addEventListener('click', () => show(b.dataset.panel)));
+document.querySelectorAll('.step').forEach(b => b.addEventListener('click', () => show(b.dataset.top === 'manage' ? lastManage : b.dataset.top)));
+document.querySelectorAll('.substep').forEach(b => b.addEventListener('click', () => show(b.dataset.panel)));
 
 /* ---------- 2. prepare stock solutions ---------- */
 let PS = { prep_id: '', stocks: [] }, psTimer = null, psSeq = 0;
@@ -913,6 +1025,12 @@ $('clDl').onclick = () => { location.href = 'api/blob/download'; };
 
 /* ---------- start ---------- */
 (async () => {
+  const me = await api('api/me');
+  const admin = !me || me.role === 'admin' || me.role === undefined;
+  if (!admin) {   // viewers: Guide and Analyze only
+    $('topManage').remove(); document.querySelector('.chips').remove();
+    await loadExperiments(); return;
+  }
   const n = await api('api/nexus/status');
   $('chipNexus').textContent = 'Nexus: ' + (n.ready ? 'ready' : 'not connected'); $('chipNexus').className = 'chip ' + (n.ready ? 'on' : 'off');
   $('chipNexus').title = n.ready ? '' : 'Add DATABRICKS_ACCESS_TOKEN to .env (local) to enable Nexus verification.';

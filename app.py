@@ -27,6 +27,7 @@ os.chdir(DATA_DIR)
 import pandas as pd  # noqa: E402
 from flask import Flask, jsonify, render_template, request, send_file  # noqa: E402
 
+import phase_access  # noqa: E402
 import phase_blob as blob  # noqa: E402
 import phase_data as data  # noqa: E402
 import phase_naming as naming  # noqa: E402
@@ -712,6 +713,7 @@ def blob_download():
         return _fail(exc, 500)
 
 
+phase_access.install(app)  # first, so blocked requests never reach (or restore) storage
 install_storage(app)
 
 

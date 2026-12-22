@@ -5,6 +5,14 @@ A phase diagram maps transmission (%T) over any two factors that were varied: su
 polymer, additive / salt, water hardness, pH, or anything stored in the optional `factors_json` column.
 Low %T means turbid (coacervated / precipitated).
 
+## Who can do what
+
+- **Guide** and **Analyze**: every signed-in P&G user (viewer).
+- **Manage data** (Plan, Prepare stocks, Upload results, Library, Data & Nexus): the method owner only.
+
+Set in `build-config.yaml`: `PHASE_ADMINS` (comma-separated emails, default `fung.k.1@pg.com`) and `PHASE_VIEWERS`
+(`*` = all signed-in users, `` = admins only, or a list of emails). Running locally counts as owner. Rules are in `phase_access.py`.
+
 ## Analyze tab
 
 Tick experiments, choose the two factors for the map axes, and **Build report**:

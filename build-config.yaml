@@ -12,5 +12,6 @@ business_unit: ["All Beauty"]
 function: ["Beauty Revealed"]
 
 # Non-secret settings, available to the app as environment variables. Secrets go in .env instead.
-env: {PHASE_DATA_DIR: "/tmp/phasediagram", MPLCONFIGDIR: "/tmp/matplotlib", DATABRICKS_SERVER_HOSTNAME: "adb-7620231096555687.7.azuredatabricks.net", DATABRICKS_HTTP_PATH: "/sql/1.0/warehouses/dafdca59f4814dd3"}
+env: {PHASE_ADMINS: "fung.k.1@pg.com", PHASE_VIEWERS: "*", PHASE_DATA_DIR: "/tmp/phasediagram", MPLCONFIGDIR: "/tmp/matplotlib", DATABRICKS_SERVER_HOSTNAME: "adb-7620231096555687.7.azuredatabricks.net", DATABRICKS_HTTP_PATH: "/sql/1.0/warehouses/dafdca59f4814dd3"}
+
 
