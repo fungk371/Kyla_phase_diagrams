@@ -1,0 +1,4 @@
+# Written by "bf deploy". It links this folder to its app on BeautyFast, so the next
+# "bf deploy" updates that app instead of creating a new one. Commit it with your code.
+app_uuid: 7966adb9-5ee4-4abe-bbab-760b70276f21
+server: https://beautyfast-prod.pg.com
