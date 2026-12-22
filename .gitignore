@@ -16,3 +16,5 @@ __pycache__/
 /phase_preps.json
 
 .pytest_cache/
+/phase_name_history.json
+*.bak

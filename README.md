@@ -18,6 +18,14 @@ Tick experiments, choose the two factors for the map axes, and **Build report**:
 Definitions follow the technical report: a well is precipitated below 75 %T; strength is the mean of 100 - %T over
 precipitated wells; t95 is the first read where plate-average %T reaches 95 % of its final value.
 
+## Naming standard
+
+Experiments are named `<surfactant system> x <polymer>`, e.g. `SLS x N3196` or `8/7/2 SLE3S SLS CAPB x JR30M`.
+No dates, pH, water or notes in the name: they go in the description (run date, surfactant blend, polymer, pH, water,
+reads, notes, previous name). A repeat of the same composition is called `(run 2)`. The Library tab shows the
+standard and can check / apply it to every experiment (`phase_naming.py`); the Plan tab fills it in for new plans, and
+uploaded experiments are named this way automatically. Old names are kept in each description.
+
 ## Run locally
 
 ```

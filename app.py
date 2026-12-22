@@ -29,6 +29,7 @@ from flask import Flask, jsonify, render_template, request, send_file  # noqa: E
 
 import phase_blob as blob  # noqa: E402
 import phase_data as data  # noqa: E402
+import phase_naming as naming  # noqa: E402
 import phase_nexus as nexus  # noqa: E402
 import phase_planner as planner  # noqa: E402
 import phase_prep as prep  # noqa: E402
@@ -396,6 +397,9 @@ def _ingest_group(folder: Path, group: dict, item: dict) -> dict:
     data.update_tags([experiment_id], fields, data.split_tags(item.get("tags")))
     after = store.timepoints(experiment_id)
     store.set_experiment_meta(experiment_id, n_reads=len(after))
+    if not existing:
+        naming.apply([experiment_id])
+        name = next((r["name"] for r in naming.preview() if r["experiment_id"] == experiment_id), name)
 
     details = data.experiment_details(experiment_id)
     warnings = []
@@ -437,11 +441,40 @@ def upload_commit():
 @app.route("/api/rename", methods=["POST"])
 def rename():
     body = _json()
+    experiment_id = str(body.get("experiment_id", "")).strip()
     name = str(body.get("name", "")).strip()
     if not name:
         return jsonify({"ok": False, "error": "New name is empty."})
-    ok = store.rename_experiment(str(body.get("experiment_id", "")).strip(), name)
+    ok = store.rename_experiment(experiment_id, name)
+    if ok and "description" in body:
+        store.set_experiment_description(experiment_id, str(body.get("description") or ""))
     return jsonify({"ok": ok, "error": "" if ok else "Experiment not found."})
+
+
+@app.route("/api/names/preview")
+def names_preview():
+    """Old name -> standard name + description for every experiment (nothing is changed)."""
+    try:
+        return jsonify({"ok": True, "rows": naming.preview(), "convention": naming.CONVENTION})
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc, trace=True)
+
+
+@app.route("/api/names/apply", methods=["POST"])
+def names_apply():
+    try:
+        return jsonify({"ok": True, **naming.apply(_json().get("experiment_ids") or None)})
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc, trace=True)
+
+
+@app.route("/api/names/suggest", methods=["POST"])
+def names_suggest():
+    """Standard name and description for a plan that has not been run yet."""
+    try:
+        return jsonify({"ok": True, **naming.suggest(_json().get("spec") or {})})
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc, trace=True)
 
 
 @app.route("/api/worksheet", methods=["POST"])

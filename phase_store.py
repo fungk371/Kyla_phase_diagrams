@@ -75,6 +75,7 @@ def list_experiments() -> list[dict]:
         m = meta.get(eid, {})
         r["n_reads"] = m.get("n_reads", "")
         r["interval_min"] = m.get("interval_min", "")
+        r["description"] = m.get("description", "")
     return recs
 
 
@@ -148,6 +149,23 @@ def set_experiment_meta(experiment_id: str, n_reads=None, interval_min=None) -> 
             entry["interval_min"] = float(interval_min)
         except (TypeError, ValueError):
             pass
+    meta[experiment_id] = entry
+    _save_meta(meta)
+    return True
+
+
+def set_experiment_description(experiment_id: str, description: str) -> bool:
+    """Store the free-text description (run date, composition, pH, water, notes) for an experiment."""
+    experiment_id = (experiment_id or "").strip()
+    if not experiment_id:
+        return False
+    meta = _load_meta()
+    entry = meta.get(experiment_id, {})
+    text = (description or "").strip()
+    if text:
+        entry["description"] = text
+    else:
+        entry.pop("description", None)
     meta[experiment_id] = entry
     _save_meta(meta)
     return True

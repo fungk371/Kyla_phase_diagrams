@@ -108,9 +108,10 @@
       <div class="card">
         <h2>A &middot; Experiment</h2>
         <div class="row">
-          <div class="wide"><span class="muted">Experiment name</span><input id="plName" placeholder="e.g. KG30M x 13/2 SLS-CAPB, 7 gpg"></div>
+          <div class="wide"><span class="muted">Experiment name &mdash; standard: <b>&lt;surfactant system&gt; x &lt;polymer&gt;</b> (e.g. SLS x N3196, or 8/7/2 SLE3S SLS CAPB x JR30M)</span><input id="plName" placeholder="e.g. 13/2 SLS CAPB x KG30M"></div>
           <div><span class="muted">Nexus worksheet (WS-&hellip;)</span><input id="plWs" placeholder="WS-20261116-00001"></div>
         </div>
+        <div class="row"><button class="ghost" id="plStd" type="button">Fill standard name + description from the fields below</button><span class="stat">The date goes in the description, not the name.</span></div>
         <div class="row">
           <div><span class="muted">Well volume (&micro;L)</span><input id="plTotal" type="number" value="250" step="any"></div>
           <div><span class="muted">Water hardness (gpg)</span><input id="plHard" type="number" value="7" step="any"></div>
@@ -249,6 +250,20 @@
   <div class="intro"><b>Library:</b> every experiment, organized by what was run. Search and filter, group by type, surfactant, polymer, pH or water, then tick experiments to set their
     <b>type, pH, water or tags</b> in bulk. Values are detected automatically from the data; anything you set overrides the detected value.</div>
   <div class="content one">
+    <div class="card" id="nameCard">
+      <h2>Naming standard</h2>
+      <p class="sub">Every experiment is named the same way so the library, maps and reports read consistently. The name says <b>what was studied</b>; the description holds the details.</p>
+      <div class="sumbox" style="margin-top:0;"><b>Name</b><code>&lt;surfactant system&gt; x &lt;polymer&gt;</code> &nbsp;&middot;&nbsp; single: <code>SLS x N3196</code> &nbsp;&middot;&nbsp; blend: <code>8/7/2 SLE3S SLS CAPB x JR30M</code></div>
+      <div class="sumbox"><b>Description</b>Run date | Surfactant blend: 8 SLE3S 7 SLS 2 CAPB | Polymer: JR30M | pH 5.5 | Water: 7 gpg | reads | anything else (co-surfactant, salt, additive, rerun, chassis) | previous name</div>
+      <ul class="warn" style="color:#42525e;margin-left:18px;">
+        <li>No dates, pH, water or notes in the name &mdash; put the run date in the description (the date prefix in an experiment ID is the run date).</li>
+        <li>Use the short standard names (SLE3S, SCG, CAPB, KG30M &hellip;). If two runs would share a name, the later one is called <i>(run 2)</i>.</li>
+        <li>For a new plan, press <b>Fill standard name</b> on the Plan tab. Uploaded experiments are named this way automatically.</li>
+      </ul>
+      <div class="row"><button class="primary" id="nmCheck">Check all names</button><button class="ghost" id="nmApply" disabled>Apply standard names</button><span class="stat" id="nmCount"></span></div>
+      <div class="msg" id="nmMsg"></div>
+      <div class="scroll tall" id="nmTable"></div>
+    </div>
     <div class="card"><div id="libBrowser"></div></div>
     <div class="card">
       <h2>Edit selected <span class="pill" id="libCount">none selected</span></h2>
@@ -263,7 +278,8 @@
         <div class="wide"><span class="muted">Remove tags</span><input id="libRemove"></div>
       </div>
       <div class="row"><button class="primary" id="libApply">Apply to selected</button><button class="ghost" id="libReset">Reset type / pH / water to auto-detect</button></div>
-      <div class="row" style="margin-top:10px;"><div class="wide"><span class="muted">Rename the single selected experiment</span><input id="libRename"></div><button class="ghost" id="libRenameGo">Rename</button></div>
+      <div class="row" style="margin-top:10px;"><div class="wide"><span class="muted">Rename the single selected experiment</span><input id="libRename"></div><button class="ghost" id="libRenameGo">Save name + description</button></div>
+      <span class="muted" style="margin-top:8px;">Description of the selected experiment</span><textarea id="libDesc" rows="3" placeholder="Run date | Surfactant blend | Polymer | pH | Water | notes"></textarea>
       <div class="msg" id="libMsg"></div>
     </div>
   </div>
@@ -534,7 +550,7 @@ function makeBrowser(rootId, { multi, onSelect, onChange, group }) {
     <div class="scroll tall f-table"></div>`;
   const q = (s) => root.querySelector(s);
   q('.f-sort').value = S.sort; q('.f-group').value = S.group;
-  const haystack = (e) => [e.experiment_name, e.experiment_id, e.polymer, e.surfactant_label, ...(e.surfactants || []), e.type, e.ph ? 'pH ' + e.ph : '', e.ph, e.water, e.date, ...(e.tags || []), e.nexus_worksheet_id, e.plan_id].join(' ').toLowerCase();
+  const haystack = (e) => [e.experiment_name, e.experiment_id, e.description, e.polymer, e.surfactant_label, ...(e.surfactants || []), e.type, e.ph ? 'pH ' + e.ph : '', e.ph, e.water, e.date, ...(e.tags || []), e.nexus_worksheet_id, e.plan_id].join(' ').toLowerCase();
   const matches = (e) => {
     const h = haystack(e); if (!S.q.toLowerCase().split(/\s+/).filter(Boolean).every(t => h.includes(t))) return false;
     return Object.keys(FACETS).every(k => !S[k] || FACETS[k].get(e).includes(S[k]));
@@ -551,7 +567,7 @@ function makeBrowser(rootId, { multi, onSelect, onChange, group }) {
     const rows = EXPS.filter(matches).sort(SORTS[S.sort][1]);
     q('.f-count').textContent = `${rows.length} of ${EXPS.length} experiments` + (multi ? ` \u00b7 ${S.checked.size} ticked` : '');
     const cell = (e) => `<tr class="clickable ${e.experiment_id === S.sel ? 'sel' : ''}" data-id="${esc(e.experiment_id)}">${multi ? `<td><input type="checkbox" class="f-chk" ${S.checked.has(e.experiment_id) ? 'checked' : ''}></td>` : ''}
-      <td><b>${esc(e.experiment_name || e.experiment_id)}</b><small>${esc(e.experiment_id)}</small></td>
+      <td style="min-width:240px;"><b>${esc(e.experiment_name || e.experiment_id)}</b><small>${esc(e.experiment_id)}</small>${e.description ? `<small style="white-space:normal;color:#5b6672;">${esc(e.description)}</small>` : ''}</td>
       <td><span class="tag type">${esc(e.type)}</span>${e.type_auto ? '' : '<small>set by you</small>'}</td>
       <td>${esc(e.surfactant_label)}</td><td>${esc(e.polymer)}</td><td>${esc(e.ph)}</td><td>${esc(e.water)}</td><td>${esc(e.date)}</td>
       <td>${e.n_timepoints} read${e.n_timepoints === 1 ? '' : 's'}<small>${e.n_points} pts</small></td>
@@ -585,7 +601,7 @@ function makeBrowser(rootId, { multi, onSelect, onChange, group }) {
     targets: () => (S.checked.size ? [...S.checked] : (S.sel ? [S.sel] : [])),
   };
 }
-const libBrowser = makeBrowser('libBrowser', { multi: true, group: 'type', onSelect: (e) => { $('libRename').value = e.experiment_name || ''; libCount(); }, onChange: () => libCount() });
+const libBrowser = makeBrowser('libBrowser', { multi: true, group: 'type', onSelect: (e) => { $('libRename').value = e.experiment_name || ''; $('libDesc').value = e.description || ''; libCount(); }, onChange: () => libCount() });
 const anBrowser = makeBrowser('anBrowser', { multi: true, group: '', onSelect: () => anRefresh(), onChange: () => anRefresh() });
 function libCount() { const n = libBrowser.targets().length; $('libCount').textContent = n ? n + ' selected' : 'none selected'; }
 
@@ -749,8 +765,33 @@ $('libReset').onclick = async () => {
 };
 $('libRenameGo').onclick = async () => {
   const id = libBrowser.selected(); if (!id) return say($('libMsg'), 'Click one experiment row first.', 'err');
-  const j = await api('api/rename', { experiment_id: id, name: $('libRename').value });
-  say($('libMsg'), j.ok ? 'Renamed.' : j.error, j.ok ? 'ok' : 'err'); await loadExperiments();
+  const j = await api('api/rename', { experiment_id: id, name: $('libRename').value, description: $('libDesc').value });
+  say($('libMsg'), j.ok ? 'Saved.' : j.error, j.ok ? 'ok' : 'err'); await loadExperiments();
+};
+
+/* ---------- naming standard ---------- */
+let nmRows = [];
+$('nmCheck').onclick = async () => {
+  say($('nmMsg'), 'Checking\u2026'); const j = await api('api/names/preview');
+  if (!j.ok) return say($('nmMsg'), j.error, 'err');
+  nmRows = j.rows; const todo = nmRows.filter(r => r.changed);
+  say($('nmMsg'), todo.length ? `${todo.length} of ${nmRows.length} experiments do not follow the standard yet.` : 'All names already follow the standard.', todo.length ? '' : 'ok');
+  $('nmApply').disabled = !todo.length; $('nmCount').textContent = todo.length ? `Apply will rename ${todo.length} and fill their descriptions. Old names are kept in the description.` : '';
+  $('nmTable').innerHTML = `<table><thead><tr><th>Current name</th><th>Standard name</th><th>Description</th></tr></thead><tbody>` +
+    nmRows.map(r => `<tr><td>${esc(r.old_name)}<small>${esc(r.experiment_id)}</small></td><td><b>${esc(r.name)}</b></td><td style="font-size:12px;color:#42525e;">${esc(r.description)}</td></tr>`).join('') + '</tbody></table>';
+};
+$('nmApply').onclick = async () => {
+  const n = nmRows.filter(r => r.changed).length;
+  if (!n || !confirm(`Rename ${n} experiment(s) to the standard names? The old names are saved in each description.`)) return;
+  const j = await api('api/names/apply', {});
+  say($('nmMsg'), j.ok ? `Done: ${j.applied} experiments named.` : j.error, j.ok ? 'ok' : 'err');
+  $('nmApply').disabled = true; await loadExperiments(); $('nmCheck').click();
+};
+$('plStd').onclick = async () => {
+  const j = await api('api/names/suggest', { spec: spec() });
+  if (!j.ok) return say($('plMsg'), j.error, 'err');
+  $('plName').value = j.name; if (!$('plNotes').value.trim()) $('plNotes').value = j.description;
+  say($('plMsg'), 'Name filled in the standard format. Check the pH and water fields, then adjust the description if needed.', 'ok');
 };
 
 /* ---------- 4. analyze: report builder ---------- */

@@ -255,9 +255,12 @@ def _png(fig, dpi=105) -> str:
 
 
 def _short(row: dict) -> str:
-    """Panel title: 'Surfactant x Polymer', falling back to the experiment name."""
+    """Panel title: the standard experiment name ('SLS x N3196'), falling back to 'Surfactant x Polymer'."""
+    name = str(row.get("experiment_name") or "").strip()
+    if " x " in name:
+        return name
     surf, poly = str(row.get("surfactant_label") or "").strip(), str(row.get("polymer") or "").strip()
-    return f"{surf} \u00d7 {poly}" if surf and poly else str(row.get("experiment_name") or row.get("experiment_id"))
+    return f"{surf} \u00d7 {poly}" if surf and poly else str(name or row.get("experiment_id"))
 
 
 def render_maps(panels: list[dict], xk: str, yk: str, threshold: float, title: str, when_text: str) -> str:
