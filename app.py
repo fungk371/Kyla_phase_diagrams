@@ -567,6 +567,29 @@ def build_report():
         return _fail(exc, trace=True)
 
 
+@app.route("/api/report/docx", methods=["POST"])
+def report_docx():
+    """Same selections as /api/report, returned as a Word document."""
+    try:
+        body = _json()
+        when = body.get("when", "equilibrium")
+        if when not in ("equilibrium", "last", "cutoff"):
+            when = float(when)
+        ratios = [float(r) for r in re.split(r"[,\s]+", str(body.get("ratios", "")).strip()) if r] or None
+        result = report.build_report(
+            body.get("experiment_ids") or [], str(body.get("x") or "surfactant_pct"),
+            str(body.get("y") or "polymer_pct"), float(body.get("threshold", 75)), when,
+            float(body.get("cutoff_min", 46)), str(body.get("group_by") or "polymer"), ratios,
+            str(body.get("title", "")))
+        if not result.get("ok"):
+            return jsonify(result), 400
+        content = report.build_docx(result, str(body.get("title", "")).strip())
+        return send_file(io.BytesIO(content), mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                         as_attachment=True, download_name="coacervation_phase_diagram_report.docx")
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc, 500)
+
+
 @app.route("/api/compare", methods=["POST"])
 def compare():
     try:

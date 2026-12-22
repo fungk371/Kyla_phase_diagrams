@@ -78,10 +78,14 @@
 <header>
   <div>
     <h1>Coacervation Phase Diagrams</h1>
-    <p>Map where coacervation forms as you vary surfactant, co-surfactant, polymer, salt, pH or any other factor &mdash; with plain-language summaries.</p>
+    <p>Automated high-throughput <b>Hamilton STAR %T method</b>: plan the plate, upload the reads, map where coacervation forms, and download a report.</p>
   </div>
   <div class="chips"><span class="chip" id="chipNexus">Nexus: checking&hellip;</span><span class="chip" id="chipCloud">Cloud storage: checking&hellip;</span></div>
 </header>
+
+<div class="intro" id="siteIntro" style="border-top:0;"><b>What this site is for:</b> the <b>Automated High-Throughput Hamilton STAR %T method</b>. A Hamilton STAR liquid handler dispenses
+  a plate of compositions (two factors varied at a time: surfactant, co-surfactant, polymer, salt, pH &hellip;), a plate reader measures transmission (%T at 600 nm) over time, and this site
+  plans the plate, stores the reads, maps where coacervation forms, ranks the systems and builds a downloadable report.</div>
 
 <div class="steps" id="steps">
   <button class="step active" data-panel="plan">1 &middot; Plan<small>Goals, stocks &amp; batch IDs &rarr; input sheet</small></button>
@@ -828,6 +832,7 @@ function figureBlock(title, sub, b64, name) {
 function renderReport(j) {
   const imgs = { map_image: 'phase_maps.png', curves_image: 'dilution_curves.png', kinetics_image: 'kinetics.png' };
   let h = '';
+  h += `<div class="card"><div class="row" style="align-items:center;"><button class="primary" id="anDocx">Download report (.docx)</button><span class="stat">Summary, maps, ranking, dilution curves and kinetics in one Word file.</span></div><div class="msg" id="anDocxMsg"></div></div>`;
   h += `<div class="card"><h2>Summary</h2>${j.summary.map(s => `<div class="sumbox"><b>${esc(s.title)}</b>${esc(s.text)}</div>`).join('')}</div>`;
   if (j.map_image) h += figureBlock('Phase maps', 'Transmission over the chosen factors. Black line = clear/turbid threshold; tag = % of wells precipitated.', j.map_image, 'phase_maps.png');
   h += `<div class="card"><h2>Ranking</h2><p class="sub">Ordered by share of wells precipitated, then strength. Response: Negligible &lt;5%, Limited &lt;25%, Moderate &lt;50%, Broad &ge;50%. Timing compares t95 with the common cutoff.</p>
@@ -840,7 +845,9 @@ function renderReport(j) {
   $('anReport').innerHTML = h;
   $('anReport').querySelectorAll('button.dl').forEach(b => b.onclick = () => { const a = document.createElement('a'); a.href = b.closest('.figure').querySelector('img').src; a.download = b.dataset.img; a.click(); });
   const csv = $('anCsv'); if (csv) csv.onclick = () => saveBlob(new Blob([tableCsv(j.table)], { type: 'text/csv' }), 'coacervation_ranking.csv');
+  $('anDocx').onclick = () => download('api/report/docx', anLastBody, $('anDocxMsg'), 'coacervation_phase_diagram_report.docx');
 }
+let anLastBody = {};
 $('anBuild').onclick = async () => {
   const ids = anIds();
   if (!ids.length) return say($('anMsg'), 'Tick or click at least one experiment first.', 'err');
@@ -848,8 +855,9 @@ $('anBuild').onclick = async () => {
   say($('anMsg'), `Building report for ${ids.length} experiment${ids.length === 1 ? '' : 's'}\u2026`);
   $('anBuild').disabled = true;
   try {
-    const j = await api('api/report', { experiment_ids: ids, x: $('anX').value, y: $('anY').value, when: $('anWhen').value, group_by: $('anGroup').value,
-      threshold: $('anThr').value, cutoff_min: $('anCut').value, ratios: $('anRatios').value, title: $('anTitle').value });
+    anLastBody = { experiment_ids: ids, x: $('anX').value, y: $('anY').value, when: $('anWhen').value, group_by: $('anGroup').value,
+      threshold: $('anThr').value, cutoff_min: $('anCut').value, ratios: $('anRatios').value, title: $('anTitle').value };
+    const j = await api('api/report', anLastBody);
     if (!j.ok) { say($('anMsg'), j.error || 'Could not build the report.', 'err'); return; }
     say($('anMsg'), '', 'ok'); renderReport(j);
     $('anReport').scrollIntoView({ behavior: 'smooth', block: 'start' });

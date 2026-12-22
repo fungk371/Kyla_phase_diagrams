@@ -56,3 +56,17 @@ def test_experiment_missing_a_chosen_factor_stays_in_the_table_but_not_on_the_ma
     result = report.build_report([salt_study], "surfactant_pct", "polymer_pct", 75)
     assert result["ok"] and "map_image" not in result and len(result["table"]) == 1
     assert any("not both varied" in n for n in result["notes"])
+
+
+def test_word_report_contains_summary_and_table(salt_study):
+    import io
+
+    import docx
+
+    import phase_report as report
+
+    result = report.build_report([salt_study], "additive_pct", "polymer_pct", 75)
+    document = docx.Document(io.BytesIO(report.build_docx(result, "Salt screen")))
+    text = "\n".join(p.text for p in document.paragraphs)
+    assert "Salt screen" in text and "Hamilton STAR" in text and "What was mapped" in text
+    assert "KG30M" in document.tables[0].rows[1].cells[1].text

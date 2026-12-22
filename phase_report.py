@@ -445,7 +445,7 @@ def write_summary(rows: list[dict], group_by: str, xl: str, yl: str, threshold: 
                  f"(under 5% of wells): {shown}.")
     out.append({"title": "Headline", "text": line})
 
-    if n >= 4:
+    if n >= 6:
         scores = []
         for g, label in GROUPS.items():
             groups = pd.Series([group_value(r, g) or None for r in ranked])
@@ -578,3 +578,122 @@ def _pick_kinetics(panels: list[dict], rows: list[dict]) -> list[dict]:
         if p not in chosen and len(chosen) < 8:
             chosen.append(p)
     return chosen
+
+
+# --------------------------------------------------------------------------- #
+# downloadable Word report
+# --------------------------------------------------------------------------- #
+METHOD_LINE = ("Automated high-throughput phase mapping: Hamilton STAR liquid handler builds the composition plate; "
+               "plate reader measures transmission (%T) at 600 nm over time.")
+
+
+def build_docx(result: dict, title: str = "", subtitle: str = "") -> bytes:
+    """Word report: summary, phase maps, ranking, dilution curves, kinetics and notes."""
+    import datetime as dt
+
+    from docx import Document
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Inches, Pt, RGBColor
+
+    ocean, navy = RGBColor(0x4F, 0x7C, 0x94), RGBColor(0x1F, 0x3A, 0x5F)
+    doc = Document()
+    section = doc.sections[0]
+    section.left_margin = section.right_margin = Inches(0.8)
+    section.top_margin = section.bottom_margin = Inches(0.7)
+    normal = doc.styles["Normal"]
+    normal.font.name, normal.font.size = "Calibri", Pt(10)
+
+    def heading(text: str, size: int = 13):
+        p = doc.add_paragraph()
+        p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(12), Pt(4)
+        p.paragraph_format.keep_with_next = True
+        run = p.add_run(text)
+        run.bold, run.font.size, run.font.color.rgb = True, Pt(size), navy
+        pr = p._p.get_or_add_pPr()
+        border = OxmlElement("w:pBdr")
+        bottom = OxmlElement("w:bottom")
+        for k, v in (("w:val", "single"), ("w:sz", "6"), ("w:space", "1"), ("w:color", "8FB0C0")):
+            bottom.set(qn(k), v)
+        border.append(bottom)
+        pr.append(border)
+        return p
+
+    def picture(b64: str, caption: str):
+        doc.add_picture(io.BytesIO(base64.b64decode(b64)), width=Inches(6.8))
+        doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+        cap = doc.add_paragraph()
+        run = cap.add_run(caption)
+        run.italic, run.font.size, run.font.color.rgb = True, Pt(8.5), RGBColor(0x5F, 0x6B, 0x77)
+
+    head = doc.add_paragraph()
+    run = head.add_run(title or "Coacervation phase diagram report")
+    run.bold, run.font.size, run.font.color.rgb = True, Pt(20), navy
+    sub = doc.add_paragraph()
+    run = sub.add_run(subtitle or METHOD_LINE)
+    run.font.size, run.font.color.rgb = Pt(9.5), ocean
+    meta = doc.add_paragraph()
+    run = meta.add_run(f"Generated {dt.date.today().isoformat()} \u00b7 {len(result.get('table', []))} experiments")
+    run.font.size, run.font.color.rgb = Pt(9), RGBColor(0x5F, 0x6B, 0x77)
+
+    heading("Summary")
+    for item in result.get("summary", []):
+        p = doc.add_paragraph()
+        p.paragraph_format.space_after = Pt(5)
+        lead = p.add_run(item["title"] + ". ")
+        lead.bold, lead.font.color.rgb = True, ocean
+        p.add_run(item["text"])
+
+    if result.get("map_image"):
+        heading("Phase maps")
+        picture(result["map_image"], "Transmission over the chosen factors. Black line = clear/turbid threshold; "
+                "tag = % of wells precipitated.")
+
+    heading("Ranking")
+    table_rows = result.get("table", [])
+    cols = [("rank", "#"), ("name", "Experiment"), ("surfactant", "Surfactant"), ("polymer", "Polymer"), ("ph", "pH"),
+            ("precipitated_pct", "Precip. %"), ("strength", "Strength"), ("mean_t", "Mean %T"), ("t95", "t95 (min)"),
+            ("response", "Response")]
+    table = doc.add_table(rows=1, cols=len(cols))
+    table.style = "Table Grid"
+    for i, (_k, label) in enumerate(cols):
+        cell = table.rows[0].cells[i]
+        cell.text = ""
+        run = cell.paragraphs[0].add_run(label)
+        run.bold, run.font.size, run.font.color.rgb = True, Pt(8.5), navy
+        shade = OxmlElement("w:shd")
+        shade.set(qn("w:val"), "clear")
+        shade.set(qn("w:fill"), "D6E3EA")
+        cell._tc.get_or_add_tcPr().append(shade)
+    for row in table_rows:
+        cells = table.add_row().cells
+        for i, (key, _label) in enumerate(cols):
+            value = row.get(key)
+            cells[i].text = ""
+            run = cells[i].paragraphs[0].add_run("" if value is None else str(value))
+            run.font.size = Pt(8.5)
+    note = doc.add_paragraph()
+    run = note.add_run("Ordered by share of wells precipitated, then strength. Response: Negligible <5%, Limited <25%, "
+                       "Moderate <50%, Broad \u226550%.")
+    run.italic, run.font.size, run.font.color.rgb = True, Pt(8.5), RGBColor(0x5F, 0x6B, 0x77)
+
+    if result.get("curves_image"):
+        heading("Dilution-curve analogues")
+        picture(result["curves_image"], "Fixed ratios traced through each map as everything is diluted (left to right).")
+    if result.get("kinetics_image"):
+        heading("Kinetics")
+        picture(result["kinetics_image"], "Plate-average %T over time; dashed lines mark t95.")
+    if result.get("notes"):
+        heading("Notes")
+        for text in result["notes"]:
+            doc.add_paragraph(text, style="List Bullet")
+
+    heading("Method and definitions")
+    doc.add_paragraph(METHOD_LINE)
+    doc.add_paragraph("A well is precipitated when its transmission is below the threshold (75 %T by default). Strength is "
+                      "the mean of 100 minus %T over precipitated wells. t95 is the first read at which the plate-average "
+                      "%T reaches 95% of its final value. Maps are interpolated between wells; replicate wells are averaged.")
+    out = io.BytesIO()
+    doc.save(out)
+    return out.getvalue()

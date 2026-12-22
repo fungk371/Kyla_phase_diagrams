@@ -14,6 +14,7 @@ Tick experiments, choose the two factors for the map axes, and **Build report**:
 - ranking table (precipitated %, strength, mean %T, t95) with CSV download
 - dilution-curve analogues (fixed ratios traced through each map)
 - kinetics (plate-average %T over time, t95)
+- **Download report (.docx)**: everything above in one Word file
 
 Definitions follow the technical report: a well is precipitated below 75 %T; strength is the mean of 100 - %T over
 precipitated wells; t95 is the first read where plate-average %T reaches 95 % of its final value.
@@ -34,7 +35,11 @@ python app.py        # http://localhost:5003
 ```
 
 Data lives in `phase_diagrams.db` and a few `phase_*.json` files next to `app.py`. They are git-ignored.
-Copy `.env.example` to `.env` for optional Nexus / Azure settings (never commit `.env`).
+Copy `.env.example` to `.env` for the two header chips (never commit `.env`):
+
+- **Nexus**: `DATABRICKS_ACCESS_TOKEN` (local only). On BeautyFast the signed-in user's Databricks connection is used instead.
+- **Cloud storage**: `BLOB_SAS_URL` + `AZURE_BLOB_CONTAINER_NAME` locally. On BeautyFast, `bf storage create` provides the
+  storage automatically (`AZURE_STORAGE_CONNECTION_STRING` + `BEAUTYFAST_STORAGE_CONTAINER`).
 
 ## Publish on BeautyFast
 

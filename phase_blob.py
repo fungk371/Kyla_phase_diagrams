@@ -89,6 +89,7 @@ class AzureBlobClient:
         self.sas_url = os.getenv("BLOB_SAS_URL") or os.getenv("AZURE_BLOB_SAS_URL")
         self.container_name = (
             os.getenv("AZURE_BLOB_CONTAINER_NAME") or os.getenv("CONTAINER_NAME")
+            or os.getenv("BEAUTYFAST_STORAGE_CONTAINER")  # set by `bf storage create`
         )
         self.auth_mode = None
         self._cc = None
