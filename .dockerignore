@@ -1,0 +1,61 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+phase/
+venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Git
+.git/
+.gitignore
+
+# Data files (don't include in image, use volumes)
+*.db
+!phase_diagrams.db
+*.sqlite
+*.csv
+*.xlsx
+*.xls
+*.txt
+!requirements.txt
+data/
+analysis/
+
+# Documentation
+*.md
+CODE_REVIEW.md
+CRITICAL_ASSUMPTIONS.md
+DATA_STRUCTURE_INFO.md
+RBF_INTERPOLATION_FIXES.md
+README.md
+
+# Other Python scripts not needed for web app
+gui.py
+example.py
+analyze_gui.py
+analyze_polymers.py
+check_dadmac.py
+check_hardness.py
+create_alternative_phase_diagrams.py
+generate_presentation.py
+migrate_add_water_hardness.py
+
+# Docker
+docker-compose.yml
+Dockerfile
+.dockerignore

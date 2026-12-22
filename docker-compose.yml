@@ -1,0 +1,23 @@
+services:
+  phase-diagram-app:
+    build: .
+    container_name: phase_diagram_database
+    ports:
+      - "5003:5003"
+    volumes:
+      # Mount local directory for persistent database storage
+      - ./data:/app/data
+      # Optionally mount the entire app directory for development
+      # Uncomment the line below for live code reload during development
+      # - .:/app
+    environment:
+      - FLASK_ENV=production
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    
+    # For development mode with auto-reload, uncomment below and comment the CMD in Dockerfile
+    # command: flask run --host=0.0.0.0 --port=5003 --reload
+
+volumes:
+  data:
+    driver: local

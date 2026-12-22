@@ -1,0 +1,4 @@
+common_cutoff_min=46
+n_polymer_conditions=6
+latex_status=C:\Users\gamsky.cj\AppData\Local\Programs\MiKTeX\miktex\bin\x64\pdflatex.EXE failed: pdflatex: security risk: running with elevated privileges
+
