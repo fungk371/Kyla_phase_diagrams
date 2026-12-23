@@ -1119,20 +1119,20 @@ function renderNext(j) {
     if (!m.ok) { h += `<div class="sumbox"><b>${esc(m.name)}</b>${esc(m.reason)}</div>`; return; }
     const z = m.zoom;
     h += `<div class="sumbox"><b>${esc(m.name)}</b>` + (m.boundary_found
-      ? `Boundary zone is about <b>${m.resolution}</b> well spacings wide on average (lower = better pinned down).`
+      ? `Boundary zone is about <strong>${m.resolution}</strong> well spacings wide on average (lower = better pinned down).`
       : 'No clear/turbid boundary at this threshold in this map, so there is nothing to refine here.') + '</div>';
     if (m.boundary_found) {
       h += `<table><thead><tr><th>${xl}</th><th>${yl}</th><th>Expected %T</th><th>Gap to nearest well</th></tr></thead><tbody>` +
         m.picks.map(p => `<tr><td>${fmtC(p.x)}</td><td>${fmtC(p.y)}</td><td>${p.expected_t}</td><td>${p.gap}\u00d7 spacing</td></tr>`).join('') + '</tbody></table>';
       if (z) h += `<p class="sub" style="margin-top:6px;">Suggested zoom plate: ${xl} ${fmtC(z.x_min)}\u2013${fmtC(z.x_max)}, ${yl} ${fmtC(z.y_min)}\u2013${fmtC(z.y_max)}. ` +
-        (IS_ADMIN && j.x_label.startsWith('Surfactant') && j.y_label.startsWith('Polymer') ? `<button class="ghost zoomPlan" data-z='${JSON.stringify(z)}' style="padding:2px 10px;">Use in Plan</button>` : '') + '</p>';
+        (IS_ADMIN && j.x_label.startsWith('Surfactant') && j.y_label.startsWith('Polymer') ? `<button class="ghost zoomPlan" data-z='${JSON.stringify(z)}' style="padding:2px 10px;width:auto;">Use in Plan</button>` : '') + '</p>';
     }
   });
   h += '<h3 style="margin-top:14px;">Across pairs: which pair is unusual, which is missing</h3>';
   const p = j.pairs || {};
   if (!p.ok) h += `<p class="muted">${esc(p.reason || 'Select several experiments (a set).')}</p>`;
   else {
-    h += `<div class="sumbox"><b>Model check</b>The polymer + surfactant model predicts a pair's precipitated % to within about <b>\u00b1${p.loo_error} points</b> (${p.loo_used ? 'leave-one-out' : 'in-sample'}, ${p.n_pairs} pairs of ${p.grid_cells} cells in the polymer \u00d7 surfactant grid).</div>`;
+    h += `<div class="sumbox"><b>Model check</b>The polymer + surfactant model predicts a pair's precipitated % to within about <strong>\u00b1${p.loo_error} points</strong> (${p.loo_used ? 'leave-one-out' : 'in-sample'}, ${p.n_pairs} pairs of ${p.grid_cells} cells in the polymer \u00d7 surfactant grid).</div>`;
     h += '<table><thead><tr><th>Pair that behaves unusually</th><th>Observed %</th><th>Model expects %</th><th>Difference</th></tr></thead><tbody>' +
       p.odd_pairs.map(r => `<tr><td>${esc(r.surfactant)} \u00d7 ${esc(r.polymer)}</td><td>${r.observed_pct}</td><td>${r.expected_pct}</td><td>${r.difference > 0 ? '+' : ''}${r.difference}</td></tr>`).join('') + '</tbody></table>';
     h += '<p class="sub">Large differences mean the polymer and surfactant do not just add up: that pair is a candidate for a repeat or a closer look (and is exactly where polymer-adsorption and coacervate-deposition ideas differ).</p>';

@@ -644,6 +644,10 @@ def build_difference(id_a: str, id_b: str, xk: str = "surfactant_pct", yk: str =
     ax.contour(GX, GY, surfaces[1], levels=[threshold], colors="black", linewidths=1.4, linestyles="--")
     ax.set_xscale("log" if sx == "log" else "linear")
     ax.set_yscale("log" if sy == "log" else "linear")
+    for axis, lo, hi, scale in ((ax.xaxis, lo_x, hi_x, sx), (ax.yaxis, lo_y, hi_y, sy)):
+        axis.set_major_locator(FixedLocator(_nice_ticks(float(lo), float(hi), scale)))
+        axis.set_minor_locator(NullLocator())
+        axis.set_major_formatter(FuncFormatter(lambda v, _p: f"{v:g}"))
     ax.set_xlabel(factor_label(xk), fontsize=10, style="italic")
     ax.set_ylabel(factor_label(yk), fontsize=10, style="italic")
     ax.set_title(f"{names[0]}  minus  {names[1]}", loc="left", fontsize=11, fontweight="bold", color=INK)
