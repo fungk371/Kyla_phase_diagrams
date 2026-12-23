@@ -8,7 +8,8 @@ Low %T means turbid (coacervated / precipitated).
 ## Who can do what
 
 - **Guide** and **Analyze**: every signed-in P&G user (viewer).
-- **Manage data** (Plan, Prepare stocks, Upload results, Library, Data & Nexus): the method owner only.
+- **Manage data** (Plan, Prepare stocks, Upload results, Library, Experimental sets, Data & Nexus): the method owner only.
+  Everyone can still filter and group by experimental set on the Analyze tab.
 
 Set in `build-config.yaml`: `PHASE_ADMINS` (comma-separated emails, default `fung.k.1@pg.com`) and `PHASE_VIEWERS`
 (`*` = all signed-in users, `` = admins only, or a list of emails). Running locally counts as owner. Rules are in `phase_access.py`.
@@ -26,6 +27,17 @@ Tick experiments, choose the two factors for the map axes, and **Build report**:
 
 Definitions follow the technical report: a well is precipitated below 75 %T; strength is the mean of 100 - %T over
 precipitated wells; t95 is the first read where plate-average %T reaches 95 % of its final value.
+
+## Experimental sets and close-out
+
+Manage data > **Experimental sets** groups experiments by the question they answer. Each set has a name, purpose,
+objective, notes, outcome, Nexus worksheet and its experiments (an experiment can be in several sets). The first run
+creates four sets, including **Phase 1: single surfactant x polymer (20 pairs)**, purpose *Role of Coacervates in Wet
+Conditioning*. Sets are stored in `phase_sets.json` (private, kept in BeautyFast storage; code in `phase_sets.py`).
+
+**Close out** builds one zip to attach to the Nexus worksheet: Word report (with the set's purpose and objective),
+Excel workbook (set details, ranking, experiments, wells at the analysed read), plots (PNG), CSV of every read and a
+README. **Check set in Nexus** verifies the worksheet and all stock batch IDs; **Mark set as closed** records the date.
 
 ## Naming standard
 

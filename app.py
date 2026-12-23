@@ -35,6 +35,7 @@ import phase_nexus as nexus  # noqa: E402
 import phase_planner as planner  # noqa: E402
 import phase_prep as prep  # noqa: E402
 import phase_report as report  # noqa: E402
+import phase_sets as sets  # noqa: E402
 import phase_store as store  # noqa: E402
 import phase_upload as upload  # noqa: E402
 
@@ -242,7 +243,12 @@ def _experiment_rows() -> list[dict]:
     rows = store.list_experiments()
     for row in rows:
         row["plan_id"] = data.plan_for_experiment(str(row["experiment_id"]))
-    return data.enrich_library(rows)
+    rows = data.enrich_library(rows)
+    membership = sets.sets_by_experiment({str(r["experiment_id"]) for r in rows})
+    for row in rows:
+        mine = membership.get(str(row["experiment_id"]), [])
+        row["set_ids"], row["set_names"] = [m["id"] for m in mine], [m["name"] for m in mine]
+    return rows
 
 
 @app.route("/api/experiments")
@@ -261,6 +267,104 @@ def experiment_details(experiment_id):
                         "timepoints": store.timepoints(experiment_id)})
     except Exception as exc:  # noqa: BLE001
         return _fail(exc, trace=True)
+
+
+# ---- experimental sets and close-out ---------------------------------------- #
+def _set_or_error(set_id: str):
+    known = {str(r["experiment_id"]) for r in store.list_experiments()}
+    found = sets.load_all(known).get(str(set_id))
+    return found, known
+
+
+@app.route("/api/sets")
+def sets_list():
+    try:
+        known = {str(r["experiment_id"]) for r in store.list_experiments()}
+        return jsonify({"ok": True, "sets": sets.list_sets(known)})
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc, trace=True)
+
+
+@app.route("/api/sets/save", methods=["POST"])
+def sets_save():
+    try:
+        body = _json()
+        saved = sets.save_set(body.get("fields") or {}, str(body.get("set_id", "")).strip())
+        return jsonify({"ok": True, "set": saved})
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)})
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc, trace=True)
+
+
+@app.route("/api/sets/runs", methods=["POST"])
+def sets_runs():
+    try:
+        body = _json()
+        saved = sets.add_runs(str(body.get("set_id", "")), body.get("run_ids") or [], bool(body.get("remove")))
+        return jsonify({"ok": True, "set": saved})
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)})
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc, trace=True)
+
+
+@app.route("/api/sets/delete", methods=["POST"])
+def sets_delete():
+    ok = sets.delete_set(str(_json().get("set_id", "")))
+    return jsonify({"ok": ok, "error": "" if ok else "That set no longer exists."})
+
+
+@app.route("/api/sets/close", methods=["POST"])
+def sets_close():
+    try:
+        body = _json()
+        return jsonify({"ok": True, "set": sets.set_status(str(body.get("set_id", "")), bool(body.get("closed", True)))})
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)})
+
+
+@app.route("/api/sets/package", methods=["POST"])
+def sets_package():
+    """Word report + Excel workbook + plots + all reads, zipped for the Nexus worksheet."""
+    try:
+        body = _json()
+        found, known = _set_or_error(body.get("set_id", ""))
+        if not found:
+            return jsonify({"ok": False, "error": "Pick an experimental set."}), 400
+        rows = [r for r in _experiment_rows() if r["experiment_id"] in found["run_ids"]]
+        when = body.get("when", "equilibrium")
+        if when not in ("equilibrium", "last", "cutoff"):
+            when = float(when)
+        content, _result = sets.build_package(
+            found, rows, str(body.get("x") or "surfactant_pct"), str(body.get("y") or "polymer_pct"),
+            float(body.get("threshold", 75)), when, float(body.get("cutoff_min", 46)),
+            str(body.get("group_by") or "polymer"))
+        return send_file(io.BytesIO(content), mimetype="application/zip", as_attachment=True,
+                         download_name=f"{sets.file_stem(found['name'])}_closeout.zip")
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc, 500)
+
+
+@app.route("/api/sets/verify", methods=["POST"])
+def sets_verify():
+    """Check the set's worksheet and every stock batch ID used by its experiments in Nexus."""
+    try:
+        found, _known = _set_or_error(_json().get("set_id", ""))
+        if not found:
+            return jsonify({"ok": False, "error": "Pick an experimental set."})
+        ids: list[str] = []
+        for run in found["run_ids"]:
+            ids += list((data.experiment_details(run).get("stock_ids") or {}).values())
+        ids = sorted({i for i in ids if i})
+        if not ids and not found.get("worksheet_id"):
+            return jsonify({"ok": False, "error": "No batch IDs or Nexus worksheet are recorded for this set yet. "
+                                                  "Add the worksheet above, or batch IDs on the Plan tab."})
+        return jsonify(nexus.verify(ids, found.get("worksheet_id", "")))
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc)
 
 
 @app.route("/api/experiment_tags", methods=["POST"])

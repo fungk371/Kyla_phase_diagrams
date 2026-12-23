@@ -18,7 +18,7 @@ import os
 from flask import jsonify, request
 
 # Everything a viewer may do. Any other route is for admins only.
-VIEWER_GET = {"/", "/api/me", "/api/experiments", "/api/export/modeling"}
+VIEWER_GET = {"/", "/api/me", "/api/experiments", "/api/export/modeling", "/api/sets"}
 VIEWER_GET_PREFIXES = ("/api/experiment/",)
 VIEWER_POST = {"/api/factors", "/api/report", "/api/report/docx"}
 

@@ -513,7 +513,8 @@ def build_report(experiment_ids: list[str], xk: str = "surfactant_pct", yk: str 
         tp = pick_time(kin["times"], when, kin["t95"], cutoff)
         sub = df[df["timepoint_minutes"] == tp]
         metrics = plate_metrics(sub, threshold)
-        row = {"experiment_id": eid, "name": name, "surfactant": info.get("surfactant_label", ""),
+        system = name.rsplit(" x ", 1)[0] if " x " in name else ""  # standard surfactant system, e.g. SCG, 8/7/2 SLE3S SLS CAPB
+        row = {"experiment_id": eid, "name": name, "surfactant": system or info.get("surfactant_label", ""),
                "polymer": info.get("polymer", ""), "ph": info.get("ph", ""), "water": info.get("water", ""),
                "type": info.get("type", ""), "read_min": round(tp, 1), "t95": None if kin["t95"] is None else round(kin["t95"], 1),
                **metrics, "response": response_class(metrics["precipitated_pct"]),
@@ -587,7 +588,7 @@ METHOD_LINE = ("Automated high-throughput phase mapping: Hamilton STAR liquid ha
                "plate reader measures transmission (%T) at 600 nm over time.")
 
 
-def build_docx(result: dict, title: str = "", subtitle: str = "") -> bytes:
+def build_docx(result: dict, title: str = "", subtitle: str = "", intro: list[tuple[str, str]] | None = None) -> bytes:
     """Word report: summary, phase maps, ranking, dilution curves, kinetics and notes."""
     import datetime as dt
 
@@ -636,6 +637,15 @@ def build_docx(result: dict, title: str = "", subtitle: str = "") -> bytes:
     meta = doc.add_paragraph()
     run = meta.add_run(f"Generated {dt.date.today().isoformat()} \u00b7 {len(result.get('table', []))} experiments")
     run.font.size, run.font.color.rgb = Pt(9), RGBColor(0x5F, 0x6B, 0x77)
+
+    if intro:
+        heading("About this experimental set")
+        for label, text in intro:
+            p = doc.add_paragraph()
+            p.paragraph_format.space_after = Pt(3)
+            lead = p.add_run(label + ": ")
+            lead.bold, lead.font.color.rgb = True, ocean
+            p.add_run(text)
 
     heading("Summary")
     for item in result.get("summary", []):

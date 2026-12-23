@@ -11,6 +11,7 @@ __pycache__/
 /phase_plans.json
 /phase_plan_links.json
 /phase_tags.json
+/phase_sets.json
 /uploads/
 /exports/
 /phase_preps.json
