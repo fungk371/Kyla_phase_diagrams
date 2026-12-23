@@ -32,8 +32,11 @@ import phase_blob as blob  # noqa: E402
 import phase_data as data  # noqa: E402
 import phase_naming as naming  # noqa: E402
 import phase_nexus as nexus  # noqa: E402
+import phase_next as nextrun  # noqa: E402
+import phase_perf as perf  # noqa: E402
 import phase_planner as planner  # noqa: E402
 import phase_prep as prep  # noqa: E402
+import phase_quality as quality  # noqa: E402
 import phase_report as report  # noqa: E402
 import phase_sets as sets  # noqa: E402
 import phase_store as store  # noqa: E402
@@ -245,9 +248,12 @@ def _experiment_rows() -> list[dict]:
         row["plan_id"] = data.plan_for_experiment(str(row["experiment_id"]))
     rows = data.enrich_library(rows)
     membership = sets.sets_by_experiment({str(r["experiment_id"]) for r in rows})
+    hidden = quality.archived()
     for row in rows:
         mine = membership.get(str(row["experiment_id"]), [])
         row["set_ids"], row["set_names"] = [m["id"] for m in mine], [m["name"] for m in mine]
+        row["archived"] = str(row["experiment_id"]) in hidden
+        row["archive_reason"] = hidden.get(str(row["experiment_id"]), {}).get("reason", "")
     return rows
 
 
@@ -339,7 +345,7 @@ def sets_package():
         content, _result = sets.build_package(
             found, rows, str(body.get("x") or "surfactant_pct"), str(body.get("y") or "polymer_pct"),
             float(body.get("threshold", 75)), when, float(body.get("cutoff_min", 46)),
-            str(body.get("group_by") or "polymer"))
+                str(body.get("group_by") or "polymer"), perf.analyse(found["id"], found["run_ids"], float(body.get("threshold", 75))))
         return send_file(io.BytesIO(content), mimetype="application/zip", as_attachment=True,
                          download_name=f"{sets.file_stem(found['name'])}_closeout.zip")
     except ValueError as exc:
@@ -365,6 +371,100 @@ def sets_verify():
         return jsonify(nexus.verify(ids, found.get("worksheet_id", "")))
     except Exception as exc:  # noqa: BLE001
         return _fail(exc)
+
+
+@app.route("/api/sets/perf", methods=["POST"])
+def sets_perf_upload():
+    """Link a performance-results file (CSV/Excel: polymer + surfactant or experiment, and one numeric column) to a set."""
+    try:
+        set_id = str(request.form.get("set_id", "")).strip()
+        found, _known = _set_or_error(set_id)
+        upload_file = request.files.get("file")
+        if not found or not upload_file:
+            return jsonify({"ok": False, "error": "Pick a set and a results file."})
+        members = [r for r in _experiment_rows() if r["experiment_id"] in found["run_ids"]]
+        linked = perf.parse_file(upload_file.read(), upload_file.filename or "results.csv", members)
+        if not linked["values"]:
+            return jsonify({"ok": False, "error": "No rows matched the experiments in this set. Use the experiment names "
+                            "(or polymer and surfactant columns) exactly as shown in the library."})
+        perf.save(set_id, linked)
+        return jsonify({"ok": True, "metric": linked["metric"], "matched": len(linked["values"]),
+                        "unmatched": linked["unmatched"][:10]})
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({"ok": False, "error": f"Could not read that file: {exc}"})
+
+
+@app.route("/api/sets/perf/remove", methods=["POST"])
+def sets_perf_remove():
+    perf.remove(str(_json().get("set_id", "")))
+    return jsonify({"ok": True})
+
+
+@app.route("/api/sets/perf/analysis")
+def sets_perf_analysis():
+    """Coacervation vs the linked performance result (read-only, so viewers may open it)."""
+    try:
+        found, _known = _set_or_error(request.args.get("set_id", ""))
+        if not found:
+            return jsonify({"ok": False, "error": "Pick an experimental set."})
+        return jsonify(perf.analyse(found["id"], found["run_ids"], float(request.args.get("threshold", 75))))
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc, trace=True)
+
+
+@app.route("/api/difference", methods=["POST"])
+def difference():
+    try:
+        body = _json()
+        ids = [str(i) for i in body.get("experiment_ids") or []]
+        if len(ids) != 2:
+            return jsonify({"ok": False, "error": "Tick exactly two experiments to compare."})
+        when = body.get("when", "equilibrium")
+        if when not in ("equilibrium", "last", "cutoff"):
+            when = float(when)
+        return jsonify(report.build_difference(ids[0], ids[1], str(body.get("x") or "surfactant_pct"),
+                                               str(body.get("y") or "polymer_pct"), float(body.get("threshold", 75)),
+                                               when, float(body.get("cutoff_min", 46))))
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc, trace=True)
+
+
+@app.route("/api/next", methods=["POST"])
+def next_runs():
+    """What to run next (beta): boundary picks per map and pair-level advice across the selection."""
+    try:
+        body = _json()
+        when = body.get("when", "equilibrium")
+        if when not in ("equilibrium", "last", "cutoff"):
+            when = float(when)
+        return jsonify(nextrun.recommend(body.get("experiment_ids") or [], str(body.get("x") or "surfactant_pct"),
+                                         str(body.get("y") or "polymer_pct"), float(body.get("threshold", 75)), when,
+                                         float(body.get("cutoff_min", 46))))
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc, trace=True)
+
+
+@app.route("/api/quality")
+def quality_all():
+    """Run-quality score and missing details for every experiment (method owner)."""
+    try:
+        return jsonify({"ok": True, "rows": quality.score_all(_experiment_rows())})
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc, trace=True)
+
+
+@app.route("/api/archive", methods=["POST"])
+def archive():
+    """Hide (or restore) experiments such as tests and failed runs. Nothing is deleted."""
+    try:
+        body = _json()
+        ids = [str(i) for i in body.get("experiment_ids") or [] if str(i).strip()]
+        if not ids:
+            return jsonify({"ok": False, "error": "Select at least one experiment."})
+        quality.set_archived(ids, bool(body.get("archived", True)), str(body.get("reason", "")))
+        return jsonify({"ok": True, "experiments": _experiment_rows()})
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc, trace=True)
 
 
 @app.route("/api/experiment_tags", methods=["POST"])
@@ -514,6 +614,9 @@ def _ingest_group(folder: Path, group: dict, item: dict) -> dict:
         warnings.append("No Nexus_ID in the sheet for: " + ", ".join(missing))
     if not details.get("worksheet_id"):
         warnings.append("No Nexus worksheet linked yet")
+    row = next((r for r in _experiment_rows() if r["experiment_id"] == experiment_id), {})
+    warnings += [g[0].upper() + g[1:] + " (set it in Library)" for g in quality.missing_details(row)
+                 if g.startswith(("pH", "water", "polymer", "surfactant"))]
     return {"ok": True, "key": group["key"], "experiment_id": experiment_id, "name": name,
             "added_reads": [round(t, 2) for t in after if t not in before], "total_reads": len(after),
             "replaced_reads": [round(t, 2) for t in after if t in before and any(abs(t - x) < 1e-6 for x in group["timepoints"])],

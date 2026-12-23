@@ -191,12 +191,12 @@ def build_workbook(s: dict, rows: list[dict], result: dict, threshold: float) ->
     ranking = pd.DataFrame(result.get("table", []))
     if not ranking.empty:
         cols = ["rank", "name", "surfactant", "polymer", "ph", "water", "read_min", "t95", "precipitated_pct",
-                "strength", "mean_t", "n_wells", "response", "kinetic_class", "experiment_id"]
+                "strength", "mean_t", "n_wells", "response", "kinetic_class", "quality", "experiment_id"]
         ranking = ranking[[c for c in cols if c in ranking]].rename(columns={
             "rank": "Rank", "name": "Experiment", "surfactant": "Surfactant", "polymer": "Polymer", "ph": "pH",
             "water": "Water", "read_min": "Analysed read (min)", "t95": "t95 (min)", "precipitated_pct": "Precipitated wells (%)",
             "strength": "Strength", "mean_t": "Mean %T", "n_wells": "Wells", "response": "Response",
-            "kinetic_class": "Kinetics", "experiment_id": "Experiment ID"})
+            "kinetic_class": "Kinetics", "quality": "Run quality (0-100)", "experiment_id": "Experiment ID"})
     runs = pd.DataFrame([{
         "Experiment": r.get("experiment_name") or r["experiment_id"], "Experiment ID": r["experiment_id"],
         "Description": r.get("description", ""), "Type": r.get("type", ""), "Surfactant": r.get("surfactant_label", ""),
@@ -208,10 +208,18 @@ def build_workbook(s: dict, rows: list[dict], result: dict, threshold: float) ->
         f"A well is precipitated when %T is below {threshold:g}.",
         "The wells sheet shows each experiment at its analysed read; the CSV in the package has every read."]})
 
+    settings = pd.DataFrame(result.get("settings", []), columns=["Setting", "Value"])
+    linked = result.get("performance") or {}
+    perf_sheet = pd.DataFrame(linked.get("rows", []))
+    if not perf_sheet.empty:
+        perf_sheet = perf_sheet.rename(columns={"name": "Experiment", "polymer": "Polymer", "surfactant": "Surfactant",
+                                                "precipitated_pct": "Precipitated wells (%)", "metric": linked.get("metric", "Result")})
+
     buffer = io.BytesIO()
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
         for name, frame in (("About this set", about), ("Ranking", ranking), ("Experiments", runs),
-                            ("Wells at analysed read", wells), ("Notes", notes)):
+                            ("Wells at analysed read", wells), ("Performance link", perf_sheet),
+                            ("Settings", settings), ("Notes", notes)):
             if frame.empty:
                 continue
             frame.to_excel(writer, sheet_name=name, index=False)
@@ -232,7 +240,7 @@ def build_workbook(s: dict, rows: list[dict], result: dict, threshold: float) ->
 
 def build_package(s: dict, rows: list[dict], x: str = "surfactant_pct", y: str = "polymer_pct",
                   threshold: float = 75.0, when="equilibrium", cutoff: float = 46.0,
-                  group_by: str = "polymer") -> tuple[bytes, dict]:
+                  group_by: str = "polymer", perf_result: dict | None = None) -> tuple[bytes, dict]:
     """Zip for the Nexus worksheet. Returns (zip bytes, report result). Raises ValueError if there is no data."""
     ids = [r["experiment_id"] for r in rows]
     if not ids:
@@ -240,6 +248,10 @@ def build_package(s: dict, rows: list[dict], x: str = "surfactant_pct", y: str =
     result = report.build_report(ids, x, y, threshold, when, cutoff, group_by, None, s["name"])
     if not result.get("ok"):
         raise ValueError(result.get("error") or "Could not build the report.")
+    if perf_result and perf_result.get("ok"):
+        result["performance"] = perf_result
+    if not s.get("worksheet_id"):
+        result.setdefault("notes", []).append("No Nexus worksheet is linked to this set yet: add its WS- number before attaching this package.")
     stem = file_stem(s["name"])
     intro = intro_fields(s, len(ids))
     docx_bytes = report.build_docx(result, s["name"], intro=intro)

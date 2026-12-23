@@ -520,6 +520,12 @@ def build_report(experiment_ids: list[str], xk: str = "surfactant_pct", yk: str 
                **metrics, "response": response_class(metrics["precipitated_pct"]),
                "kinetic_class": kinetic_class(kin["t95"], kin["times"], cutoff, metrics["precipitated_pct"]),
                "surfactant_label": info.get("surfactant_label", ""), "df": None}
+        import phase_quality  # local import: phase_quality imports this module
+
+        q = phase_quality.run_quality(df, when, cutoff)
+        row["quality"], row["quality_level"] = q["score"], q["level"]
+        if q["level"] != "green":
+            notes.append(f"{name}: run quality {q['score']}/100 ({'; '.join(q['reasons'])}).")
         rows.append(row)
         usable = (xk in df and yk in df and _varies(sub[xk]) and _varies(sub[yk]))
         if not usable:
@@ -541,7 +547,8 @@ def build_report(experiment_ids: list[str], xk: str = "surfactant_pct", yk: str 
         notes.append(f"Maps show the first {MAX_PANELS} of {len(panels)} experiments; the table lists all.")
     when_text = {"equilibrium": "at each experiment's t95 read", "last": "at each experiment's last read",
                  "cutoff": f"at the read nearest {cutoff:g} min"}.get(when, f"at the read nearest {when} min")
-    result: dict = {"ok": True, "notes": notes, "when_text": when_text}
+    result: dict = {"ok": True, "notes": notes, "when_text": when_text,
+                    "settings": analysis_settings(xk, yk, threshold, when, cutoff, group_by, len(rows))}
     result["table"] = [{k: v for k, v in r.items() if k != "df"} for r in rows]
     result["summary"] = write_summary(rows, group_by, xl_default, yl_default, threshold, when_text, cutoff)
     if shown:
@@ -566,6 +573,89 @@ def build_report(experiment_ids: list[str], xk: str = "surfactant_pct", yk: str 
     else:
         notes.append("None of the selected experiments varied both chosen factors, so no maps were drawn.")
     return result
+
+
+def analysis_settings(xk, yk, threshold, when, cutoff, group_by, n_experiments) -> list[tuple[str, str]]:
+    """What produced this report, so it can be reproduced or questioned months later."""
+    import datetime as dt
+    import subprocess
+
+    try:
+        version = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                                 timeout=3, cwd=str(__import__("pathlib").Path(__file__).parent)).stdout.strip()
+    except Exception:  # noqa: BLE001
+        version = ""
+    read = {"equilibrium": "each experiment's t95 read", "last": "each experiment's last read",
+            "cutoff": f"the read nearest {cutoff:g} min"}.get(when, f"the read nearest {when} min")
+    return [("Report date", dt.date.today().isoformat()), ("Experiments", str(n_experiments)),
+            ("Map axes", f"{factor_label(xk)} (x) vs {factor_label(yk)} (y)"), ("Read analysed", read),
+            ("Precipitated if %T below", f"{threshold:g}"), ("Grouped by", GROUPS.get(group_by, "none")),
+            ("Site version", version or "unversioned")]
+
+
+def build_difference(id_a: str, id_b: str, xk: str = "surfactant_pct", yk: str = "polymer_pct",
+                     threshold: float = DEFAULT_THRESHOLD, when="equilibrium", cutoff: float = DEFAULT_CUTOFF) -> dict:
+    """Difference map: where does A form more (or less) coacervate than B over the shared composition range."""
+    meta = library()
+    subs, names = [], []
+    for eid in (id_a, id_b):
+        df = load(eid)
+        if df.empty or xk not in df or yk not in df:
+            return {"ok": False, "error": f"{meta.get(eid, {}).get('experiment_name', eid)} has no measurements for these axes."}
+        kin = kinetics(df)
+        tp = pick_time(kin["times"], when, kin["t95"], cutoff)
+        sub = df[df["timepoint_minutes"] == tp]
+        if not (_varies(sub[xk]) and _varies(sub[yk])):
+            return {"ok": False, "error": f"{meta.get(eid, {}).get('experiment_name', eid)} does not vary both chosen factors."}
+        subs.append(sub)
+        names.append(str(meta.get(eid, {}).get("experiment_name") or eid))
+    lo_x, hi_x = max(s[xk].min() for s in subs), min(s[xk].max() for s in subs)
+    lo_y, hi_y = max(s[yk].min() for s in subs), min(s[yk].max() for s in subs)
+    if lo_x >= hi_x or lo_y >= hi_y:
+        return {"ok": False, "error": "The two experiments do not overlap in composition, so they cannot be compared directly."}
+    sx, sy = _scale(pd.concat([s[xk] for s in subs])), _scale(pd.concat([s[yk] for s in subs]))
+    n = 160
+    gx = np.logspace(np.log10(lo_x), np.log10(hi_x), n) if sx == "log" else np.linspace(lo_x, hi_x, n)
+    gy = np.logspace(np.log10(lo_y), np.log10(hi_y), n) if sy == "log" else np.linspace(lo_y, hi_y, n)
+    GX, GY = np.meshgrid(gx, gy)
+    surfaces = []
+    for s in subs:
+        pts = s[[xk, yk, "transmission_pct"]].dropna()
+        pts = pts.assign(**{xk: pts[xk].round(6), yk: pts[yk].round(6)}).groupby([xk, yk], as_index=False).mean()
+        tx = np.log10(pts[xk]) if sx == "log" else pts[xk].to_numpy(float)
+        ty = np.log10(pts[yk]) if sy == "log" else pts[yk].to_numpy(float)
+        tgx = np.log10(GX) if sx == "log" else GX
+        tgy = np.log10(GY) if sy == "log" else GY
+        span_x, span_y = (np.ptp(tx) or 1.0), (np.ptp(ty) or 1.0)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            z = griddata(np.column_stack([(np.asarray(tx, float) - np.min(tx)) / span_x, (np.asarray(ty, float) - np.min(ty)) / span_y]),
+                         pts["transmission_pct"].to_numpy(float),
+                         ((tgx - np.min(tx)) / span_x, (tgy - np.min(ty)) / span_y), method="linear")
+        surfaces.append(gaussian_filter(np.where(np.isnan(z), 100.0, z), sigma=1.0))
+    turb_a, turb_b = 100 - surfaces[0], 100 - surfaces[1]
+    diff = turb_a - turb_b
+    more_a = float((diff > 10).mean() * 100)
+    more_b = float((diff < -10).mean() * 100)
+    fig = Figure(figsize=(6.4, 5.4))
+    ax = fig.subplots()
+    shown = ax.contourf(GX, GY, diff, levels=np.linspace(-100, 100, 21), cmap="RdBu_r", vmin=-100, vmax=100)
+    ax.contour(GX, GY, surfaces[0], levels=[threshold], colors="black", linewidths=1.6)
+    ax.contour(GX, GY, surfaces[1], levels=[threshold], colors="black", linewidths=1.4, linestyles="--")
+    ax.set_xscale("log" if sx == "log" else "linear")
+    ax.set_yscale("log" if sy == "log" else "linear")
+    ax.set_xlabel(factor_label(xk), fontsize=10, style="italic")
+    ax.set_ylabel(factor_label(yk), fontsize=10, style="italic")
+    ax.set_title(f"{names[0]}  minus  {names[1]}", loc="left", fontsize=11, fontweight="bold", color=INK)
+    cbar = fig.colorbar(shown, ax=ax, fraction=0.05, pad=0.03)
+    cbar.set_label("Turbidity difference (100 - %T), A minus B", fontsize=9)
+    fig.text(0.5, 0.005, f"Red = {names[0]} more turbid; blue = {names[1]} more turbid. Solid line: {names[0]} at {threshold:g} %T; "
+             f"dashed: {names[1]}.", ha="center", fontsize=7.5, color=MUTED, wrap=True)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    summary = (f"Over the shared range, {names[0]} is clearly more turbid (by more than 10 points) over {more_a:.0f}% of the map and "
+               f"{names[1]} over {more_b:.0f}%; the rest is within 10 points.")
+    return {"ok": True, "image": _png(fig), "summary": summary, "a": names[0], "b": names[1],
+            "more_a_pct": round(more_a, 1), "more_b_pct": round(more_b, 1)}
 
 
 def _pick_kinetics(panels: list[dict], rows: list[dict]) -> list[dict]:
@@ -664,7 +754,7 @@ def build_docx(result: dict, title: str = "", subtitle: str = "", intro: list[tu
     table_rows = result.get("table", [])
     cols = [("rank", "#"), ("name", "Experiment"), ("surfactant", "Surfactant"), ("polymer", "Polymer"), ("ph", "pH"),
             ("precipitated_pct", "Precip. %"), ("strength", "Strength"), ("mean_t", "Mean %T"), ("t95", "t95 (min)"),
-            ("response", "Response")]
+            ("response", "Response"), ("quality", "Run quality")]
     table = doc.add_table(rows=1, cols=len(cols))
     table.style = "Table Grid"
     for i, (_k, label) in enumerate(cols):
@@ -694,6 +784,12 @@ def build_docx(result: dict, title: str = "", subtitle: str = "", intro: list[tu
     if result.get("kinetics_image"):
         heading("Kinetics")
         picture(result["kinetics_image"], "Plate-average %T over time; dashed lines mark t95.")
+    if result.get("performance"):
+        linked = result["performance"]
+        heading(f"Coacervation vs {linked['metric']}")
+        picture(linked["image"], f"Each point is one polymer x surfactant pair (label = surfactant), n = {linked['n']}.")
+        for line in linked["lines"]:
+            doc.add_paragraph(line, style="List Bullet")
     if result.get("notes"):
         heading("Notes")
         for text in result["notes"]:
@@ -703,7 +799,17 @@ def build_docx(result: dict, title: str = "", subtitle: str = "", intro: list[tu
     doc.add_paragraph(METHOD_LINE)
     doc.add_paragraph("A well is precipitated when its transmission is below the threshold (75 %T by default). Strength is "
                       "the mean of 100 minus %T over precipitated wells. t95 is the first read at which the plate-average "
-                      "%T reaches 95% of its final value. Maps are interpolated between wells; replicate wells are averaged.")
+                      "%T reaches 95% of its final value. Maps are interpolated between wells; replicate wells are averaged. "
+                      "Run quality (0-100) drops for isolated wells that disagree with all neighbours, unreadable wells, "
+                      "too few reads or a plate average still changing.")
+    if result.get("settings"):
+        heading("Analysis settings")
+        for label, text in result["settings"]:
+            p = doc.add_paragraph()
+            p.paragraph_format.space_after = Pt(1)
+            lead = p.add_run(label + ": ")
+            lead.bold, lead.font.color.rgb = True, ocean
+            p.add_run(text)
     out = io.BytesIO()
     doc.save(out)
     return out.getvalue()

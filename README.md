@@ -39,6 +39,18 @@ Conditioning*. Sets are stored in `phase_sets.json` (private, kept in BeautyFast
 Excel workbook (set details, ranking, experiments, wells at the analysed read), plots (PNG), CSV of every read and a
 README. **Check set in Nexus** verifies the worksheet and all stock batch IDs; **Mark set as closed** records the date.
 
+## What to run next (beta), difference map, run quality
+
+- **What to run next** (Analyze): inside each map, the compositions that would pin the clear/turbid boundary down best, plus a
+  zoomed range to send to the Plan tab; across a set, the polymer x surfactant pairs that behave unlike the rest and predictions
+  (with error bars) for missing pairs. Logic and the reasons it improves with more data are in `phase_next.py`.
+- **Difference map** (Analyze, tick two experiments): where one forms more coacervate than the other (`phase_report.build_difference`).
+- **Run quality** (Manage data > Library): 0-100 score per plate and a list of missing details; tests and failed runs can be
+  **archived** (hidden, never deleted). Scores also appear in the ranking and the Word report (`phase_quality.py`).
+- **Performance link** (Manage data > Experimental sets, step 4): upload PTL wet friction (or any result) per pair to compare it
+  with coacervation, polymer identity and surfactant identity (H2 vs H1), included in the close-out report (`phase_perf.py`).
+- Reports print an **Analysis settings** block (date, axes, thresholds, site version) so they can be reproduced.
+
 ## Naming standard
 
 Experiments are named `<surfactant system> x <polymer>`, e.g. `SLS x N3196` or `8/7/2 SLE3S SLS CAPB x JR30M`.

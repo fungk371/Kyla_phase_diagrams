@@ -87,6 +87,10 @@
   .sumbox b { display:block; color:var(--blue); font-size:12px; text-transform:uppercase; letter-spacing:.4px; margin-bottom:2px; }
   .figure { margin-top:14px; } .figure h3 { margin:0 0 4px; font-size:14px; color:var(--blue); }
   .rc-Broad { color:#14532d; font-weight:600; } .rc-Moderate { color:#3f6b2e; } .rc-Limited { color:#8a5a00; } .rc-Negligible { color:#7b8794; }
+  .qd { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; background:#9aa7b2; }
+  .q-green { background:#3f9b6a; } .q-amber { background:#d9a441; } .q-red { background:#c0564b; }
+  .beta { font-size:10px; padding:1px 7px; border-radius:10px; background:#C58B5A; color:#fff; vertical-align:middle; letter-spacing:.4px; }
+  .warnbar { background:#fbeccd; border:1px solid #ecd9a0; border-radius:8px; padding:8px 12px; font-size:13px; color:#6b4a00; margin:8px 0; }
 </style>
 </head>
 <body>
@@ -192,13 +196,45 @@
         <tr><th>Response</th><td>Negligible &lt;5 %, Limited &lt;25 %, Moderate &lt;50 %, Broad &ge;50 % of wells precipitated.</td></tr>
         <tr><th>Dilution-curve analogues</th><td>A line through the map at a fixed ratio of the two factors while both are diluted, like a rinse.</td></tr>
         <tr><th>What organises the response</th><td>How much of the spread in precipitated % is explained by polymer, surfactant, pH &hellip; A guide, not proof, because groupings overlap.</td></tr>
+        <tr><th>Run quality</th><td>0&ndash;100 score for a plate. It drops for isolated wells that disagree with all their neighbours (bubble or short fill), unreadable wells, too few reads, or a plate still changing. Green &ge;80, amber 50&ndash;79, red &lt;50.</td></tr>
         <tr><th>Limits</th><td>An optical screen of clear solutions. It shows where and how strongly turbidity develops, not what the precipitate is. Maps are interpolated between wells.</td></tr>
       </table>
     </div>
 
     <div class="card">
+      <h2>What to run next <span class="beta">BETA</span></h2>
+      <p class="sub">On Analyze, tick experiments and press <b>What to run next</b>. Inside each map it finds where the clear/turbid boundary is least certain and proposes a few compositions plus a zoomed range for a follow-up plate. Across a set it finds the polymer &times; surfactant pairs that do not behave like the rest, and predicts missing pairs with an error bar.
+        <b>It gets better as you run more:</b> every new well shrinks the gaps along the boundary, and every new pair lowers the model's leave-one-out error. These are suggestions, not results.</p>
+    </div>
+
+    <div class="card">
+      <h2>Difference map</h2>
+      <p class="sub">Tick exactly two experiments on Analyze and press <b>Difference map</b>: red where the first is more turbid than the second, blue where the second is more turbid, with both clear/turbid lines drawn. It only compares the composition range both plates share.</p>
+    </div>
+
+    <div class="card">
+      <h2>Modeling dataset: what each column means</h2>
+      <p class="sub">Download from Data &amp; Nexus (method owner) or from the link on Analyze. One row per well &times; read.</p>
+      <table>
+        <tr><th style="width:26%">experiment_id / experiment_name</th><td>Experiment identity; the name follows the naming standard.</td></tr>
+        <tr><th>experiment_type, ph, water, tags</th><td>Type, pH and water as detected or set in the Library.</td></tr>
+        <tr><th>plan_id, nexus_worksheet_id</th><td>The saved plan and the Nexus worksheet the experiment is linked to.</td></tr>
+        <tr><th>plate, well</th><td>Plate (1 or 2) and well position, e.g. A1.</td></tr>
+        <tr><th>surfactant_name, polymer_name</th><td>Components as entered in the sheet.</td></tr>
+        <tr><th>surfactant_pct, polymer_pct</th><td>Final concentration in the well (% w/w active).</td></tr>
+        <tr><th>hardness_gpg</th><td>Water hardness in grains per gallon.</td></tr>
+        <tr><th>volume_SW1 &hellip; volume_ADD1</th><td>Volume dispensed from each deck position (&micro;L): SW1 water, PS polymer stocks, AS surfactant stocks, ADD additive.</td></tr>
+        <tr><th>total_volume_uL</th><td>Total well volume (250 &micro;L by default).</td></tr>
+        <tr><th>stock_*_pct, stock_*_batch</th><td>Concentration and Nexus batch ID of each stock used.</td></tr>
+        <tr><th>timepoint_minutes</th><td>Minutes since the first read.</td></tr>
+        <tr><th>transmission_pct, absorbance</th><td>%T at 600 nm and absorbance = 2 &minus; log10(%T).</td></tr>
+        <tr><th>precipitated</th><td>1 if %T is below the threshold chosen at download (75 by default), else 0.</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
       <h2>Naming standard</h2>
-      <p class="sub">Name = <code>&lt;surfactant system&gt; x &lt;polymer&gt;</code>, e.g. <code>SLS x N3196</code> or <code>8/7/2 SLE3S SLS CAPB x JR30M</code>. The description holds the run date, blend, polymer, pH, water and notes. A repeat of the same composition is called <i>(run 2)</i>.</p>
+      <p class="sub">Name = <code>&lt;surfactant system&gt; x &lt;polymer&gt;</code>, e.g. <code>SLS x N3196</code> or <code>8/7/2 SLE3S SLS CAPB x JR30M</code>. The description holds the run date, blend, polymer, pH, water and notes. A repeat of the same composition is called <i>(run 2)</i>. Tests and failed runs are <b>archived</b> (hidden, never deleted).</p>
       <p class="sub" style="margin:0;">Questions or want your samples run? Contact <b>Kyla Fung</b>, <a href="mailto:fung.k.1@pg.com">fung.k.1@pg.com</a> (Beauty Analytical Sciences).</p>
     </div>
   </div>
@@ -394,6 +430,15 @@
       <span class="muted" style="margin-top:8px;">Description of the selected experiment</span><textarea id="libDesc" rows="3" placeholder="Run date | Surfactant blend | Polymer | pH | Water | notes"></textarea>
       <div class="msg" id="libMsg"></div>
     </div>
+    <div class="card">
+      <h2>Run quality, missing details &amp; archive</h2>
+      <p class="sub">Scores every run 0&ndash;100 (isolated wells that disagree with all neighbours, unreadable wells, too few reads, a plate still changing) and lists what each experiment still lacks (pH, water, polymer, batch IDs, Nexus worksheet).
+        Tests and failed runs can be <b>archived</b>: hidden from the lists but never deleted.</p>
+      <div class="row" style="align-items:center;"><button class="primary" id="qcRun">Score all runs</button>
+        <button class="ghost" id="libArchive">Archive selected (above)</button><button class="ghost" id="libRestore">Restore selected</button><span class="stat" id="qcCount"></span></div>
+      <div class="msg" id="qcMsg"></div>
+      <div class="scroll tall" id="qcTable"></div>
+    </div>
   </div>
 </section>
 
@@ -420,9 +465,12 @@
         <div class="wide"><span class="muted">Dilution-curve ratios x : y (optional, e.g. 25, 50, 100)</span><input id="anRatios" placeholder="blank = chosen automatically"></div>
         <div class="wide"><span class="muted">Figure title (optional)</span><input id="anTitle" placeholder="blank = default title"></div>
       </div>
-      <div class="row"><button class="primary" id="anBuild">Build report</button></div>
+      <div class="row"><button class="primary" id="anBuild">Build report</button>
+        <button class="ghost" id="anDiff" title="Tick exactly two experiments">Difference map (tick 2)</button>
+        <button class="ghost" id="anNext">What to run next <span class="beta">BETA</span></button></div>
       <div class="msg" id="anMsg"></div>
     </div>
+    <div id="anExtra"></div>
     <div id="anReport"></div>
   </div>
 </section>
@@ -437,6 +485,7 @@
       <div class="row"><div class="wide"><select id="stPick"></select></div><button class="ghost" id="stNew">Start a new set</button></div>
       <div class="row"><div class="wide"><span class="muted">Name</span><input id="stName" placeholder="e.g. Phase 1: single surfactant x polymer (20 pairs)"></div>
         <div><span class="muted">Nexus worksheet</span><input id="stWs" placeholder="WS-&hellip;"></div></div>
+      <div class="warnbar" id="stWsWarn" hidden>No Nexus worksheet is linked to this set yet. Add its WS- number so the close-out package can be attached to the right worksheet.</div>
       <span class="muted">Purpose &mdash; why this set exists</span><textarea id="stPurpose" rows="2" placeholder="e.g. Role of Coacervates in Wet Conditioning"></textarea>
       <span class="muted">Objective &mdash; what you set out to learn or test</span><textarea id="stObjective" rows="3" placeholder="e.g. Map coacervation for 20 polymer-surfactant pairs so Phase 2 can test it against PTL wet friction"></textarea>
       <span class="muted">Notes &mdash; design, conditions, who asked, anything to remember</span><textarea id="stNotes" rows="2"></textarea>
@@ -462,6 +511,14 @@
       </div>
       <div class="row"><button class="primary" id="stPkg" disabled>Download close-out package (.zip)</button><button class="ghost" id="stVerify" disabled>Check set in Nexus</button><button class="ghost" id="stClose" disabled>Mark set as closed</button></div>
       <div class="msg" id="coMsg"></div><div id="coOut"></div>
+    </div>
+    <div class="card">
+      <h2>4 &middot; Link performance results <span class="pill">Phase 2</span></h2>
+      <p class="sub">Upload a CSV or Excel file with one row per pair: a <b>Polymer</b> and a <b>Surfactant</b> column (or the experiment name) and one numeric result column, for example <i>SACS wet friction</i>.
+        The site then shows how well coacervation, polymer identity and surfactant identity each line up with the result (H2 vs H1). The comparison is added to the close-out report.</p>
+      <div class="row"><div class="wide"><input id="pfFile" type="file" accept=".csv,.xlsx,.xls"></div>
+        <button class="primary" id="pfUpload" disabled>Link results</button><button class="ghost" id="pfRemove" disabled>Unlink</button></div>
+      <div class="msg" id="pfMsg"></div><div id="pfOut"></div>
     </div>
   </div>
 </section>
@@ -705,6 +762,7 @@ function makeBrowser(rootId, { multi, onSelect, onChange, group }) {
       ${Object.entries(FACETS).map(([k, f]) => `<div><span class="muted">${f.label}</span><select class="f-${k}"></select></div>`).join('')}
       <div><span class="muted">Sort</span><select class="f-sort">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></div>
       <div><span class="muted">Group by</span><select class="f-group">${Object.entries(GROUPS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+      <div><span class="muted">&nbsp;</span><label style="margin:0;font-weight:500;"><input type="checkbox" class="f-arch" style="width:auto;"> Show archived</label></div>
     </div>
     <div class="row" style="align-items:center;margin:8px 0;"><span class="stat f-count"></span>
       <button class="ghost f-clear" type="button">Clear filters</button>${multi ? '<button class="ghost f-all" type="button">Tick all shown</button><button class="ghost f-none" type="button">Untick all</button>' : ''}</div>
@@ -713,6 +771,7 @@ function makeBrowser(rootId, { multi, onSelect, onChange, group }) {
   q('.f-sort').value = S.sort; q('.f-group').value = S.group;
   const haystack = (e) => [e.experiment_name, e.experiment_id, e.description, e.polymer, e.surfactant_label, ...(e.surfactants || []), e.type, e.ph ? 'pH ' + e.ph : '', e.ph, e.water, e.date, ...(e.tags || []), ...(e.set_names || []), e.nexus_worksheet_id, e.plan_id].join(' ').toLowerCase();
   const matches = (e) => {
+    if (e.archived && !S.arch) return false;
     const h = haystack(e); if (!S.q.toLowerCase().split(/\s+/).filter(Boolean).every(t => h.includes(t))) return false;
     return Object.keys(FACETS).every(k => !S[k] || FACETS[k].get(e).includes(S[k]));
   };
@@ -726,13 +785,13 @@ function makeBrowser(rootId, { multi, onSelect, onChange, group }) {
   }
   function draw() {
     const rows = EXPS.filter(matches).sort(SORTS[S.sort][1]);
-    q('.f-count').textContent = `${rows.length} of ${EXPS.length} experiments` + (multi ? ` \u00b7 ${S.checked.size} ticked` : '');
+    q('.f-count').textContent = `${rows.length} of ${EXPS.length} experiments` + (multi ? ` \u00b7 ${S.checked.size} ticked` : '') + (S.arch ? '' : (EXPS.some(e => e.archived) ? ` \u00b7 ${EXPS.filter(e => e.archived).length} archived hidden` : ''));
     const cell = (e) => `<tr class="clickable ${e.experiment_id === S.sel ? 'sel' : ''}" data-id="${esc(e.experiment_id)}">${multi ? `<td><input type="checkbox" class="f-chk" ${S.checked.has(e.experiment_id) ? 'checked' : ''}></td>` : ''}
       <td style="min-width:240px;"><b>${esc(e.experiment_name || e.experiment_id)}</b><small>${esc(e.experiment_id)}</small>${e.description ? `<small style="white-space:normal;color:#5b6672;">${esc(e.description)}</small>` : ''}${(e.set_names || []).map(n => `<span class="tag ok" title="Experimental set">${esc(n)}</span>`).join('')}</td>
       <td><span class="tag type">${esc(e.type)}</span>${e.type_auto ? '' : '<small>set by you</small>'}</td>
       <td>${esc(e.surfactant_label)}</td><td>${esc(e.polymer)}</td><td>${esc(e.ph)}</td><td>${esc(e.water)}</td><td>${esc(e.date)}</td>
       <td>${e.n_timepoints} read${e.n_timepoints === 1 ? '' : 's'}<small>${e.n_points} pts</small></td>
-      <td>${e.plan_id ? '<span class="tag ok">plan</span>' : ''}${e.nexus_worksheet_id ? '<span class="tag ok">WS</span>' : ''}${e.has_stock_ids ? '<span class="tag ok">IDs</span>' : '<span class="tag warn">no IDs</span>'}${(e.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</td></tr>`;
+      <td>${e.plan_id ? '<span class="tag ok">plan</span>' : ''}${e.archived ? `<span class="tag warn" title="${esc(e.archive_reason)}">archived</span>` : ''}${e.nexus_worksheet_id ? '<span class="tag ok">WS</span>' : ''}${e.has_stock_ids ? '<span class="tag ok">IDs</span>' : '<span class="tag warn">no IDs</span>'}${(e.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</td></tr>`;
     let body = '';
     if (S.group) {
       const buckets = {}; rows.forEach(e => { [].concat(GROUPKEY[S.group](e) || UNKNOWN).forEach(g => (buckets[g] = buckets[g] || []).push(e)); });
@@ -751,6 +810,7 @@ function makeBrowser(rootId, { multi, onSelect, onChange, group }) {
   for (const k of Object.keys(FACETS)) q('.f-' + k).addEventListener('change', (e) => { S[k] = e.target.value; draw(); });
   q('.f-sort').addEventListener('change', (e) => { S.sort = e.target.value; draw(); });
   q('.f-group').addEventListener('change', (e) => { S.group = e.target.value; draw(); });
+  q('.f-arch').addEventListener('change', (e) => { S.arch = e.target.checked; draw(); });
   q('.f-clear').onclick = () => { Object.assign(S, { q: '', type: '', surf: '', poly: '', ph: '', water: '', tag: '', set: '' }); q('.f-q').value = ''; fillFacets(); draw(); };
   if (multi) {
     q('.f-all').onclick = () => { EXPS.filter(matches).forEach(e => S.checked.add(e.experiment_id)); draw(); onChange && onChange(); };
@@ -994,12 +1054,13 @@ function renderReport(j) {
   h += `<div class="card"><h2>Summary</h2>${j.summary.map(s => `<div class="sumbox"><b>${esc(s.title)}</b>${esc(s.text)}</div>`).join('')}</div>`;
   if (j.map_image) h += figureBlock('Phase maps', 'Transmission over the chosen factors. Black line = clear/turbid threshold; tag = % of wells precipitated.', j.map_image, 'phase_maps.png');
   h += `<div class="card"><h2>Ranking</h2><p class="sub">Ordered by share of wells precipitated, then strength. Response: Negligible &lt;5%, Limited &lt;25%, Moderate &lt;50%, Broad &ge;50%. Timing compares t95 with the common cutoff.</p>
-    <div class="scroll tall"><table><thead><tr><th>#</th><th>Experiment</th><th>Surfactant</th><th>Polymer</th><th>pH</th><th>Precipitated %</th><th>Strength</th><th>Mean %T</th><th>t95 (min)</th><th>Response</th><th>Timing</th></tr></thead><tbody>` +
-    j.table.map(r => `<tr><td>${r.rank}</td><td>${esc(r.name)}</td><td>${esc(r.surfactant)}</td><td>${esc(r.polymer)}</td><td>${esc(r.ph)}</td><td>${r.precipitated_pct ?? ''}</td><td>${r.strength ?? ''}</td><td>${r.mean_t ?? ''}</td><td>${r.t95 ?? ''}</td><td class="rc-${esc(r.response)}">${esc(r.response)}</td><td>${esc(r.kinetic_class)}</td></tr>`).join('') +
+    <div class="scroll tall"><table><thead><tr><th>#</th><th>Experiment</th><th>Surfactant</th><th>Polymer</th><th>pH</th><th>Precipitated %</th><th>Strength</th><th>Mean %T</th><th>t95 (min)</th><th>Response</th><th>Timing</th><th title="Run quality 0-100">Quality</th></tr></thead><tbody>` +
+    j.table.map(r => `<tr><td>${r.rank}</td><td>${esc(r.name)}</td><td>${esc(r.surfactant)}</td><td>${esc(r.polymer)}</td><td>${esc(r.ph)}</td><td>${r.precipitated_pct ?? ''}</td><td>${r.strength ?? ''}</td><td>${r.mean_t ?? ''}</td><td>${r.t95 ?? ''}</td><td class="rc-${esc(r.response)}">${esc(r.response)}</td><td>${esc(r.kinetic_class)}</td><td><span class="qd q-${esc(r.quality_level)}"></span>${r.quality ?? ''}</td></tr>`).join('') +
     `</tbody></table></div><div class="row"><button class="ghost" id="anCsv">Download table (.csv)</button></div></div>`;
   if (j.curves_image) h += figureBlock('Dilution-curve analogues', 'Fixed ratios' + (j.ratios ? ' (' + j.ratios.join(', ') + ' : 1)' : '') + ' traced through each map as everything is diluted \u2014 the shape shows where coacervation turns on and off.', j.curves_image, 'dilution_curves.png');
   if (j.kinetics_image) h += figureBlock('Kinetics', 'How quickly each system reaches its final plate-average transmission.', j.kinetics_image, 'kinetics.png');
   if (j.notes && j.notes.length) h += `<div class="card"><h2>Notes</h2><ul class="warn">${j.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
+  if (j.settings && j.settings.length) h += `<div class="card"><h2>Analysis settings</h2><p class="sub">What produced this report (also printed in the Word report).</p><table><tbody>${j.settings.map(s => `<tr><th>${esc(s[0])}</th><td>${esc(s[1])}</td></tr>`).join('')}</tbody></table></div>`;
   $('anReport').innerHTML = h;
   $('anReport').querySelectorAll('button.dl').forEach(b => b.onclick = () => { const a = document.createElement('a'); a.href = b.closest('.figure').querySelector('img').src; a.download = b.dataset.img; a.click(); });
   const csv = $('anCsv'); if (csv) csv.onclick = () => saveBlob(new Blob([tableCsv(j.table)], { type: 'text/csv' }), 'coacervation_ranking.csv');
@@ -1020,6 +1081,111 @@ $('anBuild').onclick = async () => {
     say($('anMsg'), '', 'ok'); renderReport(j);
     $('anReport').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } finally { $('anBuild').disabled = false; }
+};
+
+/* ---------- analyze extras: difference map and what to run next (beta) ---------- */
+let IS_ADMIN = true;
+const anBody = (ids) => ({ experiment_ids: ids, x: $('anX').value, y: $('anY').value, when: $('anWhen').value, threshold: $('anThr').value, cutoff_min: $('anCut').value });
+$('anDiff').onclick = async () => {
+  const ids = anIds();
+  if (ids.length !== 2) return say($('anMsg'), 'Tick exactly two experiments for a difference map.', 'err');
+  if ($('anX').value === $('anY').value) return say($('anMsg'), 'Choose two different factors for the x and y axes.', 'err');
+  say($('anMsg'), 'Drawing the difference map\u2026');
+  const j = await api('api/difference', anBody(ids));
+  if (!j.ok) return say($('anMsg'), j.error || 'Could not draw it.', 'err');
+  say($('anMsg'), '');
+  $('anExtra').innerHTML = figureBlock('Difference map', j.summary, j.image, 'difference_map.png');
+  $('anExtra').querySelectorAll('button.dl').forEach(b => b.onclick = () => { const a = document.createElement('a'); a.href = b.closest('.figure').querySelector('img').src; a.download = b.dataset.img; a.click(); });
+  $('anExtra').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+const fmtC = (v) => v == null ? '' : (v >= 1 ? Number(v).toPrecision(3) : Number(v).toPrecision(2));
+function useZoomInPlan(z) {
+  $('plSurfMin').value = fmtC(z.x_min); $('plSurfMax').value = fmtC(z.x_max); $('plPolyMin').value = fmtC(z.y_min); $('plPolyMax').value = fmtC(z.y_max);
+  show('plan'); say($('plMsg'), 'Ranges filled from "What to run next". Check the stocks and press Calculate.', 'ok');
+}
+function renderNext(j) {
+  const xl = esc(j.x_label), yl = esc(j.y_label);
+  let h = `<div class="card"><h2>What to run next <span class="beta">BETA</span></h2>
+    <details><summary style="cursor:pointer;font-weight:600;color:var(--blue);">How this works</summary>
+    <ul class="warn" style="color:#42525e;margin-left:18px;">
+      <li><b>Inside each map:</b> every composition on a fine grid is scored by how close its estimated %T is to the clear/turbid line, how far it is from any measured well, and how much its neighbours disagree. The best spread-out picks are shown, plus a zoomed range for a follow-up plate.</li>
+      <li><b>Across pairs:</b> a simple model (polymer effect + surfactant effect) predicts the share of wells precipitated. Pairs it gets most wrong are worth repeating or looking at closely; missing pairs are predicted with an error bar.</li>
+      <li><b>It improves as you run more:</b> each new well shrinks the gaps along the boundary (the "gap" numbers fall), and each new pair lowers the leave-one-out error of the model.</li>
+      <li>Beta: these are suggestions to guide your next plate, not results. Check them against what you know about the chemistry.</li></ul></details>`;
+  h += '<h3 style="margin-top:14px;">Inside each map: where the boundary is least certain</h3>';
+  const maps = j.maps || [];
+  if (!maps.length) h += '<p class="muted">None of the selected experiments varied both chosen factors.</p>';
+  maps.forEach(m => {
+    if (!m.ok) { h += `<div class="sumbox"><b>${esc(m.name)}</b>${esc(m.reason)}</div>`; return; }
+    const z = m.zoom;
+    h += `<div class="sumbox"><b>${esc(m.name)}</b>` + (m.boundary_found
+      ? `Boundary zone is about <b>${m.resolution}</b> well spacings wide on average (lower = better pinned down).`
+      : 'No clear/turbid boundary at this threshold in this map, so there is nothing to refine here.') + '</div>';
+    if (m.boundary_found) {
+      h += `<table><thead><tr><th>${xl}</th><th>${yl}</th><th>Expected %T</th><th>Gap to nearest well</th></tr></thead><tbody>` +
+        m.picks.map(p => `<tr><td>${fmtC(p.x)}</td><td>${fmtC(p.y)}</td><td>${p.expected_t}</td><td>${p.gap}\u00d7 spacing</td></tr>`).join('') + '</tbody></table>';
+      if (z) h += `<p class="sub" style="margin-top:6px;">Suggested zoom plate: ${xl} ${fmtC(z.x_min)}\u2013${fmtC(z.x_max)}, ${yl} ${fmtC(z.y_min)}\u2013${fmtC(z.y_max)}. ` +
+        (IS_ADMIN && j.x_label.startsWith('Surfactant') && j.y_label.startsWith('Polymer') ? `<button class="ghost zoomPlan" data-z='${JSON.stringify(z)}' style="padding:2px 10px;">Use in Plan</button>` : '') + '</p>';
+    }
+  });
+  h += '<h3 style="margin-top:14px;">Across pairs: which pair is unusual, which is missing</h3>';
+  const p = j.pairs || {};
+  if (!p.ok) h += `<p class="muted">${esc(p.reason || 'Select several experiments (a set).')}</p>`;
+  else {
+    h += `<div class="sumbox"><b>Model check</b>The polymer + surfactant model predicts a pair's precipitated % to within about <b>\u00b1${p.loo_error} points</b> (${p.loo_used ? 'leave-one-out' : 'in-sample'}, ${p.n_pairs} pairs of ${p.grid_cells} cells in the polymer \u00d7 surfactant grid).</div>`;
+    h += '<table><thead><tr><th>Pair that behaves unusually</th><th>Observed %</th><th>Model expects %</th><th>Difference</th></tr></thead><tbody>' +
+      p.odd_pairs.map(r => `<tr><td>${esc(r.surfactant)} \u00d7 ${esc(r.polymer)}</td><td>${r.observed_pct}</td><td>${r.expected_pct}</td><td>${r.difference > 0 ? '+' : ''}${r.difference}</td></tr>`).join('') + '</tbody></table>';
+    h += '<p class="sub">Large differences mean the polymer and surfactant do not just add up: that pair is a candidate for a repeat or a closer look (and is exactly where polymer-adsorption and coacervate-deposition ideas differ).</p>';
+    h += p.gaps.length ? '<table><thead><tr><th>Missing pair</th><th>Predicted %</th><th>Uncertainty</th></tr></thead><tbody>' +
+      p.gaps.map(g => `<tr><td>${esc(g.surfactant)} \u00d7 ${esc(g.polymer)}</td><td>${g.predicted_pct}</td><td>\u00b1${g.plus_minus}</td></tr>`).join('') + '</tbody></table>'
+      : '<p class="muted">Every polymer \u00d7 surfactant cell in this selection has been run.</p>';
+  }
+  $('anExtra').innerHTML = h + '</div>';
+  $('anExtra').querySelectorAll('.zoomPlan').forEach(b => b.onclick = () => useZoomInPlan(JSON.parse(b.dataset.z)));
+  $('anExtra').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('anNext').onclick = async () => {
+  const ids = anIds();
+  if (!ids.length) return say($('anMsg'), 'Tick or click at least one experiment first.', 'err');
+  if ($('anX').value === $('anY').value) return say($('anMsg'), 'Choose two different factors for the x and y axes.', 'err');
+  say($('anMsg'), 'Working out what to run next\u2026');
+  const j = await api('api/next', anBody(ids));
+  if (!j.ok) return say($('anMsg'), j.error || 'Could not work it out.', 'err');
+  say($('anMsg'), ''); renderNext(j);
+};
+
+/* ---------- library: run quality, missing details, archive ---------- */
+async function archiveSelected(flag) {
+  const ids = libBrowser.targets();
+  if (!ids.length) return say($('qcMsg'), 'Tick the experiments to ' + (flag ? 'archive' : 'restore') + ' in the list above.', 'err');
+  const j = await api('api/archive', { experiment_ids: ids, archived: flag, reason: flag ? (prompt('Why archive? (optional, e.g. test run)') || '') : '' });
+  if (!j.ok) return say($('qcMsg'), j.error, 'err');
+  say($('qcMsg'), (flag ? 'Archived ' : 'Restored ') + ids.length + ' experiment(s). Archived runs are hidden unless "Show archived" is ticked.', 'ok');
+  await loadExperiments();
+}
+$('libArchive').onclick = () => archiveSelected(true);
+$('libRestore').onclick = () => archiveSelected(false);
+$('qcRun').onclick = async () => {
+  say($('qcMsg'), 'Scoring every run\u2026 this takes a few seconds.'); $('qcRun').disabled = true;
+  try {
+    const d = await api('api/quality');
+    if (!d.ok) return say($('qcMsg'), d.error || 'Could not score.', 'err');
+    say($('qcMsg'), '');
+    const core = (r) => r.missing.some(m => /^(pH|water|polymer|surfactant)/.test(m));
+    const bad = d.rows.filter(r => r.level !== 'green' || core(r)).length;
+    $('qcCount').textContent = `${d.rows.length} runs, ${bad} need attention`;
+    $('qcTable').innerHTML = '<table><thead><tr><th>Experiment</th><th>Quality</th><th>Why</th><th>Still missing</th><th></th></tr></thead><tbody>' + d.rows.map(r =>
+      `<tr><td><b>${esc(r.name)}</b>${r.archived ? ' <span class="tag warn">archived</span>' : ''}<small>${esc((r.set_names || []).join('; '))}</small></td>
+       <td><span class="qd q-${esc(r.level)}"></span>${r.score}</td><td style="white-space:normal;">${esc(r.reasons.join('; '))}</td>
+       <td style="white-space:normal;">${r.missing.length ? esc(r.missing.join(', ')) : '<span class="muted">complete</span>'}</td>
+       <td>${r.archived ? `<button class="ghost qcAct" data-id="${esc(r.experiment_id)}" data-a="0" style="padding:2px 8px;">Restore</button>`
+         : `<button class="ghost qcAct" data-id="${esc(r.experiment_id)}" data-a="1" style="padding:2px 8px;">${r.suggest_archive ? 'Archive (looks like a test)' : 'Archive'}</button>`}</td></tr>`).join('') + '</tbody></table>';
+    $('qcTable').querySelectorAll('.qcAct').forEach(b => b.onclick = async () => {
+      const flag = b.dataset.a === '1';
+      const r = await api('api/archive', { experiment_ids: [b.dataset.id], archived: flag, reason: flag ? (prompt('Why archive? (optional)') || '') : '' });
+      if (r.ok) { await loadExperiments(); $('qcRun').click(); }
+    });
+  } finally { $('qcRun').disabled = false; }
 };
 
 /* ---------- 4. data & nexus ---------- */
@@ -1070,9 +1236,31 @@ function stFill() {
   $('stStatus').textContent = !stCur ? 'new' : (s.status === 'closed' ? 'closed ' + (s.closed_at || '') : 'open');
   $('stClose').textContent = s.status === 'closed' ? 'Reopen this set' : 'Mark set as closed';
   ['stPkg', 'stVerify', 'stClose', 'stDelete'].forEach(i => $(i).disabled = !stCur);
+  $('stWsWarn').hidden = !stCur || !!$('stWs').value.trim();
+  $('pfUpload').disabled = !stCur; $('pfRemove').disabled = !stCur; $('pfOut').innerHTML = ''; say($('pfMsg'), '');
   say($('stMsg'), ''); say($('coMsg'), ''); $('coOut').innerHTML = '';
-  if (stCur) stFactors(s.run_ids);
+  if (stCur) { stFactors(s.run_ids); pfShow(); }
 }
+$('stWs').addEventListener('input', () => { $('stWsWarn').hidden = !stCur || !!$('stWs').value.trim(); });
+async function pfShow() {
+  const j = await api('api/sets/perf/analysis?set_id=' + encodeURIComponent(stCur) + '&threshold=' + encodeURIComponent($('stThr').value));
+  if (!j.ok) { $('pfOut').innerHTML = `<p class="muted">${esc(j.error || '')}</p>`; return; }
+  $('pfOut').innerHTML = `<p class="sub">Linked from <b>${esc(j.source)}</b>: <b>${esc(j.metric)}</b> for ${j.n} pairs &middot; evidence: <b>${esc(j.strength)}</b></p>` +
+    j.lines.map(l => `<div class="sumbox">${esc(l)}</div>`).join('') +
+    `<img class="plot" src="data:image/png;base64,${j.image}" alt="coacervation vs result">` +
+    (j.unmatched.length ? `<p class="muted">Rows that matched no experiment: ${esc(j.unmatched.join('; '))}</p>` : '');
+}
+$('pfUpload').onclick = async () => {
+  const f = $('pfFile').files[0];
+  if (!f) return say($('pfMsg'), 'Choose a CSV or Excel file first.', 'err');
+  const fd = new FormData(); fd.append('set_id', stCur); fd.append('file', f);
+  say($('pfMsg'), 'Reading\u2026');
+  const j = await (await fetch('api/sets/perf', { method: 'POST', body: fd })).json();
+  if (!j.ok) return say($('pfMsg'), j.error, 'err');
+  say($('pfMsg'), `Linked ${j.matched} experiments (${j.metric}).` + (j.unmatched.length ? ` Not matched: ${j.unmatched.join('; ')}` : ''), 'ok');
+  pfShow();
+};
+$('pfRemove').onclick = async () => { await api('api/sets/perf/remove', { set_id: stCur }); $('pfOut').innerHTML = ''; say($('pfMsg'), 'Unlinked.', 'ok'); };
 async function stFactors(ids) {
   const j = await api('api/factors', { experiment_ids: ids });
   const f = j.ok && j.factors.length ? j.factors : [{ key: 'surfactant_pct', label: 'Surfactant (%)' }, { key: 'polymer_pct', label: 'Polymer (%)' }];
@@ -1145,6 +1333,7 @@ $('clDl').onclick = () => { location.href = 'api/blob/download'; };
   const me = await api('api/me');
   const admin = !me || me.role === 'admin' || me.role === undefined;
   if (!admin) {   // viewers: Guide and Analyze only
+    IS_ADMIN = false;
     $('topManage').remove(); document.querySelector('.chips').remove();
     await loadExperiments(); return;
   }
