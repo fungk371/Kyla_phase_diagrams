@@ -6,6 +6,7 @@ import os
 import sqlite3
 import sys
 import tempfile
+import time
 from contextlib import closing
 from pathlib import Path
 from threading import Event, Lock, Thread
@@ -14,6 +15,8 @@ SOURCE_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("PHASE_DATA_DIR", SOURCE_DIR))
 DATA_FOLDERS = ("uploads",)
 PREFIX = "app-state/"
+# Read-only page views reuse the local copy for this long instead of re-checking cloud storage every time.
+REFRESH_SECONDS = 30
 
 
 def state_files(root):
@@ -58,6 +61,10 @@ class FileStorage:
         self.stop = Event()
         self.renewal = None
         self.renewal_error = None
+        self.synced_at = 0.0
+
+    def fresh(self):
+        return bool(self.synced_at) and not self.lock.locked() and time.monotonic() - self.synced_at < REFRESH_SECONDS
 
     def signatures(self):
         return {name: (path.stat().st_mtime_ns, path.stat().st_size)
@@ -65,6 +72,7 @@ class FileStorage:
 
     def restore(self):
         remote = set()
+        first = not self.synced_at
         for blob in self.container.list_blobs(name_starts_with=PREFIX):
             name = blob.name[len(PREFIX):]
             path = (self.root / name).resolve()
@@ -76,10 +84,14 @@ class FileStorage:
                 data = self.container.download_blob(blob.name).readall()
                 path.write_bytes(data)
                 self.etags[name] = blob.etag
+                stat = path.stat()
+                self.known[name] = (stat.st_mtime_ns, stat.st_size)
         for name in set(self.known) - remote:
             (self.root / name).unlink(missing_ok=True)
             self.etags.pop(name, None)
-        self.known = self.signatures()
+            self.known.pop(name, None)
+        if first:
+            self.known = self.signatures()
 
     def flush(self):
         if self.renewal_error:
@@ -94,6 +106,7 @@ class FileStorage:
             self.container.delete_blob(PREFIX + name)
             self.etags.pop(name, None)
         self.known = current
+        self.synced_at = time.monotonic()
 
     def renew(self):
         while not self.stop.wait(20):
@@ -119,6 +132,7 @@ class FileStorage:
             self.renewal = Thread(target=self.renew, daemon=True)
             self.renewal.start()
             self.restore()
+            self.synced_at = time.monotonic()
         except Exception:
             self.end()
             raise
@@ -147,17 +161,30 @@ def storage_container():
 
 
 def install_storage(app):
-    from flask import g, jsonify
+    from flask import g, jsonify, request
 
     if DATA_DIR == SOURCE_DIR:
         return
     container = storage_container()
     storage = FileStorage(container) if container else None
 
+    if storage is not None:
+        def warm_up():
+            # Download the saved data once at start-up so the first visitor does not wait for it.
+            try:
+                storage.begin()
+                storage.end()
+            except Exception:
+                app.logger.exception("Could not pre-load persistent app data")
+
+        Thread(target=warm_up, daemon=True).start()
+
     @app.before_request
     def restore_state():
         if storage is None:
             return jsonify(ok=False, error="Persistent storage is not configured yet."), 503
+        if request.method in ("GET", "HEAD", "OPTIONS") and storage.fresh():
+            return None
         try:
             storage.begin()
             g.storage_active = True
