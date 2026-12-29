@@ -94,3 +94,11 @@ def test_ingest_stores_nexus_ids_and_export_is_traceable(tmp_path, monkeypatch):
     assert set(table["nexus_worksheet_id"]) == {"WS-20261116-00001"} and table["plan_id"].iloc[0].startswith("PLAN-")
     assert list(table["precipitated"]) == [0, 1, 1, 0] and table["absorbance"].iloc[0] == pytest.approx(0.0457, abs=1e-3)
     assert pd_.experiment_details("E1")["stock_ids"]["PS2"] == "B-20261116-01004"
+
+
+def test_set_keeps_key_contacts_and_report_shows_them(tmp_path, monkeypatch):
+    import phase_sets as ps
+    monkeypatch.chdir(tmp_path)
+    saved = ps.save_set({"name": "Phase 1", "contacts": "Kyla Fung (fung.k.1@pg.com)", "outcome": "Surfactant drives it"})
+    assert ps.load_all()[saved["id"]]["contacts"].startswith("Kyla Fung")
+    assert ("Key contacts", "Kyla Fung (fung.k.1@pg.com)") in ps.intro_fields(saved, 0)

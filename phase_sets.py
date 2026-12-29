@@ -22,7 +22,7 @@ import phase_data as data
 import phase_report as report
 
 SETS_PATH = Path("phase_sets.json")
-EDITABLE = ("name", "purpose", "objective", "notes", "outcome", "worksheet_id")
+EDITABLE = ("name", "purpose", "objective", "notes", "outcome", "worksheet_id", "contacts")
 
 PHASE1_RUNS = [
     "20261009 KG30M + SCG", "20261012 JR30M + SCG 2", "20261009 N3196 + SCG",
@@ -113,7 +113,7 @@ def save_set(fields: dict, set_id: str = "") -> dict:
         while set_id in sets:
             set_id = f"{set_id[:32]}-{uuid.uuid4().hex[:4]}"
         sets[set_id] = {"id": set_id, "name": "", "purpose": "", "objective": "", "notes": "", "outcome": "",
-                        "worksheet_id": "", "run_ids": [], "status": "open",
+                        "worksheet_id": "", "contacts": "", "run_ids": [], "status": "open",
                         "created": dt.datetime.now().isoformat(timespec="seconds"), "closed_at": "", **clean}
     if "run_ids" in fields:
         sets[set_id]["run_ids"] = list(dict.fromkeys(str(r) for r in fields["run_ids"] if str(r).strip()))
@@ -161,7 +161,7 @@ def file_stem(name: str) -> str:
 
 def intro_fields(s: dict, n_runs: int) -> list[tuple[str, str]]:
     pairs = [("Experimental set", s["name"]), ("Purpose", s.get("purpose", "")), ("Objective", s.get("objective", "")),
-             ("Notes", s.get("notes", "")), ("Outcome", s.get("outcome", "")),
+             ("Notes", s.get("notes", "")), ("Outcome", s.get("outcome", "")), ("Key contacts", s.get("contacts", "")),
              ("Nexus worksheet", s.get("worksheet_id", "")), ("Experiments", str(n_runs)),
              ("Status", "Closed " + s["closed_at"] if s.get("status") == "closed" and s.get("closed_at") else s.get("status", "open").capitalize())]
     return [(k, v) for k, v in pairs if v]

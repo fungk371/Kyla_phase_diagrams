@@ -91,6 +91,26 @@
   .q-green { background:#3f9b6a; } .q-amber { background:#d9a441; } .q-red { background:#c0564b; }
   .beta { font-size:10px; padding:1px 7px; border-radius:10px; background:#C58B5A; color:#fff; vertical-align:middle; letter-spacing:.4px; }
   .warnbar { background:#fbeccd; border:1px solid #ecd9a0; border-radius:8px; padding:8px 12px; font-size:13px; color:#6b4a00; margin:8px 0; }
+  /* previous experiments */
+  .exbar { display:flex; align-items:center; gap:12px; margin:0 0 12px; }
+  .exbar input { flex:1 1 auto; max-width:560px; }
+  .exset { background:#fff; border:1px solid var(--line); border-radius:12px; margin:10px 0; padding:0 18px; }
+  .exset > summary { cursor:pointer; list-style:none; padding:15px 0; display:flex; align-items:center; gap:12px; }
+  .exset > summary::-webkit-details-marker { display:none; }
+  .exset > summary::after { content:'+'; font-size:22px; font-weight:400; color:#6b7a8a; line-height:1; }
+  .exset[open] > summary::after { content:'\2013'; }
+  .exset[open] > summary { border-bottom:1px solid var(--line); margin-bottom:14px; }
+  .extitle { font-weight:700; color:#1F3A5F; font-size:15px; }
+  .exmeta { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .exchip { font-size:11.5px; font-weight:700; padding:3px 10px; border-radius:20px; background:#dce8ef; color:#3f6f89; white-space:nowrap; }
+  .exchip.soft { background:#ede9f2; color:#625f86; } .exchip.need { background:#f3e2e7; color:#955a6d; } .exchip.ok { background:#d7efe0; color:#14532d; }
+  .exgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px 24px; }
+  .exgrid h5, .extbl-h { margin:0 0 4px; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; color:#6b7a8a; }
+  .exgrid p { margin:0; font-size:13.5px; line-height:1.55; color:#33404d; }
+  .extbl-h { margin:18px 0 6px; }
+  .extbl { max-height:340px; overflow:auto; border:1px solid var(--line); border-radius:10px; }
+  .extbl table { margin:0; }
+  .exact { margin:14px 0 16px; } .exact button { width:auto; }
 </style>
 </head>
 <body>
@@ -104,6 +124,7 @@
 
 <div class="steps" id="steps">
   <button class="step active" data-top="guide">Guide<small>What this is and how to use it</small></button>
+  <button class="step" data-top="experiments">Previous experiments<small>Browse sets, samples and results</small></button>
   <button class="step" data-top="analyze">Analyze<small>Phase maps, summary, ranking, report</small></button>
   <button class="step" data-top="manage" id="topManage">Manage data <span class="pill">method owner</span><small>Plan, prepare, upload, library, sets, Nexus</small></button>
 </div>
@@ -119,7 +140,7 @@
 
 <!-- ===================== GUIDE ===================== -->
 <section id="panel-guide" class="panel">
-  <div class="intro"><b>Guide:</b> what this site is for, how the equipment works and how to use each tab. Anyone can use <b>Analyze</b>; <b>Manage data</b> is for the method owner.</div>
+  <div class="intro"><b>Guide:</b> what this site is for, how the equipment works and how to use each tab. Anyone can use <b>Previous experiments</b> and <b>Analyze</b>; <b>Manage data</b> is for the method owner.</div>
   <div class="content one">
     <div class="card">
       <h2>What this site is for</h2>
@@ -177,7 +198,7 @@
             <li>Run the plate on the Hamilton STAR and the plate reader.</li>
             <li><b>Upload results</b>: drop the transmission files and workbook; the experiment is named automatically.</li>
             <li><b>Library</b>: check names, pH and tags.</li>
-            <li><b>Experimental sets</b>: group experiments by question (purpose, objective, notes), then <b>close out</b> the set: a zip with the Word report, Excel workbook, plots and all reads to attach to the Nexus worksheet.</li>
+            <li><b>Experimental sets</b>: group experiments by question (purpose, objective, notes, outcome, key contacts), then <b>close out</b> the set: a zip with the Word report, Excel workbook, plots and all reads to attach to the Nexus worksheet. Everyone sees the sets under <b>Previous experiments</b>.</li>
             <li><b>Data &amp; Nexus</b>: verify batch IDs, cloud storage and modeling export.</li>
           </ol>
         </div>
@@ -443,6 +464,18 @@
 </section>
 
 <!-- ===================== 4. ANALYZE ===================== -->
+<section id="panel-experiments" class="panel" hidden>
+  <div class="intro"><b>Previous experiments:</b> every phase-diagram set run with this workflow. Open a set to see why it was run, what it found, who to ask, and the experiments inside it.</div>
+  <div class="content one">
+    <div class="card">
+      <h2>Experimental sets</h2>
+      <p class="sub">A set groups the experiments that answer one question. Search by set name, Nexus worksheet, polymer, surfactant or experiment.</p>
+      <div class="exbar"><input id="exSearch" type="search" placeholder="Search sets, worksheet IDs, polymers or surfactants" autocomplete="off"><span class="stat" id="exCount"></span></div>
+      <div id="exList"><span class="muted">Loading experiments&hellip;</span></div>
+    </div>
+  </div>
+</section>
+
 <section id="panel-analyze" class="panel" hidden>
   <div class="intro"><b>Analyze:</b> tick the experiments to look at, choose which two factors go on the map axes (surfactant, co-surfactant, polymer, salt, pH &mdash; whatever was varied),
     and build a report: a plain-language summary, phase maps with the clear/turbid line, a ranking table, dilution-curve analogues and kinetics.</div>
@@ -489,7 +522,8 @@
       <span class="muted">Purpose &mdash; why this set exists</span><textarea id="stPurpose" rows="2" placeholder="e.g. Role of Coacervates in Wet Conditioning"></textarea>
       <span class="muted">Objective &mdash; what you set out to learn or test</span><textarea id="stObjective" rows="3" placeholder="e.g. Map coacervation for 20 polymer-surfactant pairs so Phase 2 can test it against PTL wet friction"></textarea>
       <span class="muted">Notes &mdash; design, conditions, who asked, anything to remember</span><textarea id="stNotes" rows="2"></textarea>
-      <span class="muted">Outcome &mdash; what you found (fill in when closing out)</span><textarea id="stOutcome" rows="2"></textarea>
+      <span class="muted">Key contacts &mdash; who to ask (name and email, shown under Previous experiments)</span><input id="stContacts" placeholder="e.g. Kyla Fung (fung.k.1@pg.com)">
+      <span class="muted">Outcome &mdash; what you found (shown as Conclusions under Previous experiments)</span><textarea id="stOutcome" rows="2"></textarea>
     </div>
     <div class="card">
       <h2>2 &middot; Experiments in this set <span class="pill" id="stCount">0 experiments in this set</span></h2>
@@ -593,6 +627,7 @@ function show(panel) {
   if (panel === 'upload') loadPlans();
   if (panel === 'prepare') psLoadSaved();
   if (panel === 'sets') stLoad();
+  if (panel === 'experiments') exLoad();
   if (panel === 'data') { clRefresh(); dtSelect(); }
 }
 document.querySelectorAll('.step').forEach(b => b.addEventListener('click', () => show(b.dataset.top === 'manage' ? lastManage : b.dataset.top)));
@@ -1217,10 +1252,60 @@ $('dtVerify').onclick = async () => {
   $('dtVerifyOut').innerHTML = nexusTable(j);
 };
 
+/* ---------- previous experiments: read-only view of the sets, open to everyone ---------- */
+let EX_SETS = [];
+const EX_DEFAULT_CONTACT = 'Kyla Fung (fung.k.1@pg.com)';
+const exText = (v, empty) => (v && v.trim()) ? esc(v).replace(/\n/g, '<br>') : `<span class="muted">${empty}</span>`;
+function exRender() {
+  const byId = Object.fromEntries(EXPS.map(e => [e.experiment_id, e]));
+  const terms = $('exSearch').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const shown = EX_SETS.filter(s => {
+    const runs = s.run_ids.map(id => byId[id]).filter(Boolean);
+    const hay = [s.name, s.purpose, s.objective, s.outcome, s.contacts, s.worksheet_id,
+      ...runs.map(e => [e.experiment_name, e.experiment_id, e.polymer, e.surfactant_label, e.description].join(' '))].join(' ').toLowerCase();
+    return terms.every(t => hay.includes(t));
+  });
+  $('exCount').textContent = EX_SETS.length ? `${shown.length} of ${EX_SETS.length} sets` : '';
+  if (!shown.length) { $('exList').innerHTML = `<span class="muted">${EX_SETS.length ? 'No sets match your search.' : 'No experimental sets yet.'}</span>`; return; }
+  $('exList').innerHTML = shown.map(s => {
+    const runs = s.run_ids.map(id => byId[id]).filter(Boolean)
+      .sort((a, b) => String(a.surfactant_label).localeCompare(String(b.surfactant_label)) || String(a.polymer).localeCompare(String(b.polymer)));
+    const ws = s.worksheet_id ? `<span class="exchip">${esc(s.worksheet_id)}</span>` : '<span class="exchip need">Worksheet ID needed</span>';
+    const status = s.status === 'closed' ? '<span class="exchip ok">Closed</span>' : '';
+    const rows = runs.map(e => `<tr><td><b>${esc(e.experiment_name || e.experiment_id)}</b><small>${esc(e.experiment_id)}</small></td><td>${esc(e.surfactant_label)}</td><td>${esc(e.polymer)}</td><td>${esc(e.ph)}</td><td>${esc(e.water)}</td><td>${esc(e.date)}</td><td>${e.n_timepoints} read${e.n_timepoints === 1 ? '' : 's'}</td></tr>`).join('');
+    return `<details class="exset"><summary><span class="extitle">${esc(s.name)}</span><span class="exmeta">${status}${ws}<span class="exchip soft">${runs.length} experiment${runs.length === 1 ? '' : 's'}</span></span></summary>
+      <div class="exgrid">
+        <div><h5>Purpose</h5><p>${exText(s.purpose, 'Not added yet')}</p></div>
+        <div><h5>Objective</h5><p>${exText(s.objective, 'Not added yet')}</p></div>
+        <div><h5>Conclusions</h5><p>${exText(s.outcome, 'Not added yet')}</p></div>
+        <div><h5>Nexus worksheet</h5><p>${s.worksheet_id ? esc(s.worksheet_id) : '<span class="muted">Needed: every set should have one</span>'}</p></div>
+        <div><h5>Key contacts</h5><p>${esc(s.contacts || EX_DEFAULT_CONTACT)}</p></div>
+      </div>
+      <h5 class="extbl-h">Experiments</h5>
+      <div class="extbl"><table><thead><tr><th>Experiment</th><th>Surfactant</th><th>Polymer</th><th>pH</th><th>Water</th><th>Date</th><th>Data</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="muted">No experiments in this set yet.</td></tr>'}</tbody></table></div>
+      <div class="exact"><button type="button" class="ghost exOpen" data-id="${esc(s.id)}">Open these in Analyze &rarr;</button></div></details>`;
+  }).join('');
+  document.querySelectorAll('.exOpen').forEach(b => b.addEventListener('click', () => exOpen(b.dataset.id)));
+}
+function exOpen(id) {
+  const s = EX_SETS.find(x => x.id === id);
+  if (!s) return;
+  show('analyze'); anBrowser.check(s.run_ids); anRefresh();
+}
+async function exLoad() {
+  try {
+    if (!EXPS.length) await loadExperiments();
+    const j = await api('api/sets');
+    if (!j.ok) throw new Error(j.error || 'Could not load the sets.');
+    EX_SETS = j.sets; exRender();
+  } catch (err) { $('exList').innerHTML = `<span class="muted">Could not load experiments: ${esc(err.message)}</span>`; }
+}
+$('exSearch').addEventListener('input', exRender);
+
 /* ---------- experimental sets and close-out ---------- */
 let SETS = [], stCur = '';
 const stBrowser = makeBrowser('stBrowser', { multi: true, group: '', onChange: () => stCount() });
-const stFields = { name: 'stName', purpose: 'stPurpose', objective: 'stObjective', notes: 'stNotes', outcome: 'stOutcome', worksheet_id: 'stWs' };
+const stFields = { name: 'stName', purpose: 'stPurpose', objective: 'stObjective', notes: 'stNotes', outcome: 'stOutcome', worksheet_id: 'stWs', contacts: 'stContacts' };
 function stCount() { const n = stBrowser.checked().length; $('stCount').textContent = n + ' experiment' + (n === 1 ? '' : 's') + ' in this set'; }
 async function stLoad(keep) {
   const j = await api('api/sets'); SETS = j.ok ? j.sets : [];
