@@ -111,6 +111,92 @@
   .extbl { max-height:340px; overflow:auto; border:1px solid var(--line); border-radius:10px; }
   .extbl table { margin:0; }
   .exact { margin:14px 0 16px; } .exact button { width:auto; }
+
+  /* ---- 5001-style polish ---- */
+  :root { --frame:1320px; --pad:max(22px, calc((100% - var(--frame)) / 2 + 22px)); --c1:#4F7C94; --c2:#6B8FA3; --c3:#C58B5A; --navy:#1F3A5F; }
+  body { background:#e7ecf2; }
+  header { background:linear-gradient(120deg,#1F3A5F 0%,#2F5D75 55%,#4F7C94 100%); color:#fff; padding:16px var(--pad); border-bottom:none; box-shadow:0 2px 10px rgba(31,58,95,.25); }
+  header h1 { color:#fff; font-size:21px; }
+  header p { color:rgba(255,255,255,.85); }
+  header p b { color:#fff; }
+  .chip { background:rgba(255,255,255,.16); color:#fff; }
+  .chip.on { background:#d9ece2; color:#14532d; } .chip.off { background:#f3e3e1; color:#7a1a14; }
+  .steps { gap:6px; padding:12px var(--pad) 0; background:#eef2f7; border-bottom:1px solid var(--line); align-items:flex-end; }
+  .step { flex:0 0 auto; width:auto; padding:10px 20px; border:1px solid var(--line); border-bottom:none; border-radius:8px 8px 0 0; background:#e2e9f1; color:#2F5D75; font-weight:600; transition:background .12s ease; }
+  .step small { display:none; }
+  .step:hover { background:#d5e1ee; border-color:var(--line); }
+  .step[data-top=guide] { background:#e3e9ee; color:#4a5d6b; }
+  .step[data-top=experiments] { background:#dce8ef; color:#3f6f89; border-color:#bcd2de; }
+  .step[data-top=analyze] { background:#e6e9ef; color:#4f6489; border-color:#cfd5e2; }
+  .step[data-top=manage] { background:#e8eaee; color:#5b6470; border-color:#d3d7de; margin-left:auto; }
+  .step[data-top=guide].active { background:#6A7F8E; color:#fff; border-color:#6A7F8E; }
+  .step[data-top=experiments].active { background:var(--c1); color:#fff; border-color:var(--c1); }
+  .step[data-top=analyze].active { background:#2F5D75; color:#fff; border-color:#2F5D75; }
+  .step[data-top=manage].active { background:#5b6470; color:#fff; border-color:#5b6470; }
+  .step .pill { background:rgba(0,0,0,.07); color:inherit; }
+  .substeps { padding:14px var(--pad); background:#fbfcfe; gap:8px; }
+  .substep { padding:7px 16px; border-radius:20px; border:1px solid #bcd2de; background:#fff; color:#2F5D75; }
+  .substep:hover { background:var(--tint); }
+  .substep.active { background:#5b6470; border-color:#5b6470; color:#fff; }
+  /* framed page: content stays centred in a readable column with a soft border */
+  .panel { max-width:var(--frame); margin:0 auto; background:var(--bg); min-height:60vh; box-shadow:0 0 0 1px var(--line), 0 12px 34px rgba(31,58,95,.08); }
+  .intro { padding:14px 24px; background:#f3f7fa; border-bottom:1px solid #e3ebf0; color:#4a5a67; }
+  .content.one { max-width:none; }
+  .content { padding:22px 24px 30px; gap:20px; }
+  .card { border-radius:14px; border:1px solid var(--line); box-shadow:0 1px 3px rgba(31,58,95,.06), 0 6px 18px rgba(31,58,95,.05); padding:18px 20px; }
+  .card h2 { letter-spacing:.8px; font-size:13px; margin-bottom:6px; }
+  .stepcard, .stk, .gcard, .fstep { border-radius:12px; }
+  select, input, textarea { border-radius:8px; }
+  select:focus, input:focus, textarea:focus { outline:none; border-color:var(--ocean); box-shadow:0 0 0 3px rgba(79,124,148,.15); }
+  button.primary { border-radius:8px; padding:9px 16px; box-shadow:0 1px 2px rgba(31,58,95,.2); }
+  button.ghost { border-radius:8px; }
+  /* lighter tables: no grid lines */
+  table { border-collapse:separate; border-spacing:0; }
+  th, td { border:none; border-bottom:1px solid #edf1f5; padding:7px 10px; }
+  th { background:#eaf1f5; border-bottom:1px solid #dbe6ee; }
+  tr:last-child td { border-bottom:none; }
+  .scroll, .extbl { border:1px solid var(--line); border-radius:10px; }
+  tr.sel td { background:#dbe8ef; }
+  .sumbox { border-left:none; border-radius:12px; background:#f1f6f9; padding:12px 16px; }
+  .drop { border-radius:14px; background:#f8fbfd; }
+  .exset { border-radius:14px; box-shadow:0 1px 3px rgba(31,58,95,.05); }
+  /* ---- Guide v2: hero, cards and accordions ---- */
+  .gx { max-width:1040px; margin:0 auto; padding:36px 22px 44px; }
+  .gx-hero { text-align:center; padding:6px 0 10px; }
+  .gx-hero h2 { margin:0 0 10px; font-size:32px; letter-spacing:-.4px; color:#1F3A5F; }
+  .gx-hero p { margin:0 auto; max-width:600px; font-size:16px; line-height:1.55; color:#53606e; }
+  .gx-eyebrow { text-align:center; font-size:12px; font-weight:800; letter-spacing:2.2px; text-transform:uppercase; color:#6b7a8a; margin:38px 0 16px; }
+  .gx-lead { text-align:center; max-width:640px; margin:-4px auto 16px; font-size:14px; line-height:1.55; color:#53606e; }
+  .gx-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:16px; }
+  .gx-grid4 { grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); }
+  .gx-card { display:block; background:#fff; border:1px solid var(--line); border-radius:18px; padding:24px 20px; text-align:center; color:inherit; text-decoration:none; cursor:pointer;
+    box-shadow:0 1px 3px rgba(31,58,95,.06), 0 8px 22px rgba(31,58,95,.06); transition:transform .15s ease, box-shadow .15s ease; }
+  a.gx-card:hover { transform:translateY(-4px); box-shadow:0 14px 30px rgba(31,58,95,.16); }
+  .gx-flat { padding:20px 18px; cursor:default; }
+  .gx-ico { width:58px; height:58px; border-radius:16px; margin:0 auto 14px; background:var(--c1); display:flex; align-items:center; justify-content:center; }
+  .gx-ico svg { width:28px; height:28px; fill:none; stroke:#fff; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .gx-sm { width:46px; height:46px; border-radius:13px; margin-bottom:11px; }
+  .gx-sm svg { width:23px; height:23px; }
+  .gx-card h4 { margin:0 0 6px; font-size:17px; color:#1F3A5F; }
+  .gx-flat h4 { font-size:15.5px; }
+  .gx-card p { margin:0; font-size:13.5px; line-height:1.5; color:#53606e; }
+  .gx-card code { font-size:11.5px; }
+  .gx-grid .gx-card:nth-child(1) .gx-ico { background:#4F7C94; }
+  .gx-grid .gx-card:nth-child(2) .gx-ico { background:#7E8FA0; }
+  .gx-grid .gx-card:nth-child(3) .gx-ico { background:#C58B5A; }
+  .gx-grid4 .gx-card:nth-child(1) .gx-ico { background:#4F7C94; }
+  .gx-grid4 .gx-card:nth-child(2) .gx-ico { background:#6A8CA0; }
+  .gx-grid4 .gx-card:nth-child(3) .gx-ico { background:#A98F78; }
+  .gx-grid4 .gx-card:nth-child(4) .gx-ico { background:#C58B5A; }
+  .gx-cta { text-align:center; margin:26px 0 0; font-size:14px; color:#33404d; }
+  .gx-acc { background:#fff; border:1px solid var(--line); border-radius:14px; margin:10px 0; padding:0 20px; }
+  .gx-acc > summary { cursor:pointer; list-style:none; padding:16px 0; font-size:15px; font-weight:700; color:#1F3A5F; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .gx-acc > summary::-webkit-details-marker { display:none; }
+  .gx-acc > summary::after { content:'+'; font-size:22px; font-weight:400; color:#6b7a8a; line-height:1; margin-left:auto; }
+  .gx-acc[open] > summary::after { content:'\2013'; }
+  .gx-acc[open] > summary { border-bottom:1px solid var(--line); margin-bottom:14px; }
+  .gx-body { padding-bottom:18px; }
+  .gx-body .sub { margin:0 0 10px; font-size:13px; color:#53606e; line-height:1.55; }
 </style>
 </head>
 <body>
@@ -140,30 +226,60 @@
 
 <!-- ===================== GUIDE ===================== -->
 <section id="panel-guide" class="panel">
-  <div class="intro"><b>Guide:</b> what this site is for, how the equipment works and how to use each tab. Anyone can use <b>Previous experiments</b> and <b>Analyze</b>; <b>Manage data</b> is for the method owner.</div>
-  <div class="content one">
-    <div class="card">
-      <h2>What this site is for</h2>
-      <div class="gcards">
-        <div class="gcard"><b>1 &middot; See where coacervation forms</b><p>A phase map of transmission (%T) over any two factors that were varied: surfactant, co-surfactant, polymer, salt, pH &hellip; Low %T means turbid (coacervated).</p></div>
-        <div class="gcard"><b>2 &middot; Compare systems quickly</b><p>Rank experiments, see what organises the response (polymer, surfactant, pH &hellip;), and read dilution-curve analogues and kinetics.</p></div>
-        <div class="gcard"><b>3 &middot; Take it with you</b><p>A plain-language summary and a downloadable Word report. Every experiment keeps its batch IDs, so results trace back to Nexus.</p></div>
+  <div class="gx">
+    <div class="gx-hero">
+      <h2>See where your system coacervates</h2>
+      <p>Map %T over any two factors, compare systems quickly and take a report with you. Every experiment keeps its batch IDs, so results trace back to Nexus.</p>
+    </div>
+
+    <div class="gx-eyebrow">What you can do</div>
+    <div class="gx-grid">
+      <a href="#" class="gx-card" onclick="document.querySelector('.step[data-top=experiments]').click(); return false;">
+        <div class="gx-ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg></div>
+        <h4>Previous experiments</h4>
+        <p>Browse every experimental set with its objective, conclusions, worksheet and contacts.</p>
+      </a>
+      <a href="#" class="gx-card" onclick="document.querySelector('.step[data-top=analyze]').click(); return false;">
+        <div class="gx-ico"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></div>
+        <h4>Analyze</h4>
+        <p>Pick experiments and two factors, then read the maps, ranking and dilution curves. Low %T means turbid.</p>
+      </a>
+      <a href="#" class="gx-card" onclick="document.querySelector('.step[data-top=analyze]').click(); return false;">
+        <div class="gx-ico"><svg viewBox="0 0 24 24"><path d="M12 4v10M8 10l4 4 4-4M5 20h14"/></svg></div>
+        <h4>Take it with you</h4>
+        <p>A plain-language summary and a Word report, plus the data as CSV.</p>
+      </a>
+    </div>
+
+    <div class="gx-eyebrow">Automated high-throughput Hamilton STAR %T method</div>
+    <p class="gx-lead">Every map comes from one automated workflow, so results from different people, days and formulas can be compared directly.</p>
+    <div class="gx-grid gx-grid4">
+      <div class="gx-card gx-flat">
+        <div class="gx-ico gx-sm"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></div>
+        <h4>1 &middot; Plan</h4>
+        <p>Enter the concentration ranges and stocks. The site builds the workbook for the lab computer.</p>
+      </div>
+      <div class="gx-card gx-flat">
+        <div class="gx-ico gx-sm"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg></div>
+        <h4>2 &middot; Hamilton STAR</h4>
+        <p>Dispenses water, polymer, surfactant and any additive into two 96-well plates (192 compositions).</p>
+      </div>
+      <div class="gx-card gx-flat">
+        <div class="gx-ico gx-sm"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></div>
+        <h4>3 &middot; Plate reader</h4>
+        <p>SpectraMax M2e reads transmission at 600 nm, about 10 reads over roughly 70 minutes.</p>
+      </div>
+      <div class="gx-card gx-flat">
+        <div class="gx-ico gx-sm"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></div>
+        <h4>4 &middot; This site</h4>
+        <p>Reads are uploaded, linked to batch IDs, mapped, ranked and turned into a report.</p>
       </div>
     </div>
 
-    <div class="card">
-      <h2>The Automated High-Throughput Hamilton STAR %T method</h2>
-      <p class="sub">Every map on this site comes from one automated workflow, so results from different people, days and formulas are directly comparable.</p>
-      <div class="flow">
-        <div class="fstep"><span class="no">1</span><b>Plan</b><p>Enter the concentration ranges and stocks. The site builds the <i>Volumes</i> / <i>Test Solutions</i> workbook for the lab computer.</p></div>
-        <div class="fstep"><span class="no">2</span><b>Hamilton STAR</b><p>Dispenses water, polymer, surfactant and any additive into two 96-well plates (192 compositions). Venus method <code>Surf_Phase_Diagram_v1.1</code>.</p></div>
-        <div class="fstep"><span class="no">3</span><b>Plate reader</b><p>Molecular Devices SpectraMax M2e reads transmission at 600 nm, about 10 reads over roughly 70 minutes.</p></div>
-        <div class="fstep"><span class="no">4</span><b>This site</b><p>The reads are uploaded, linked to batch IDs, mapped, ranked and turned into a report.</p></div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Equipment setup and method at a glance</h2>
+    <div class="gx-eyebrow">More detail</div>
+    <details class="gx-acc">
+      <summary>Equipment setup and method at a glance</summary>
+      <div class="gx-body">
       <table>
         <tr><th style="width:26%">Liquid handler</th><td>Hamilton STAR, Venus method <code>Surf_Phase_Diagram_v1.1</code></td></tr>
         <tr><th>Plate reader</th><td>Molecular Devices SpectraMax M2e, protocol <code>AP_ACTIVE_192_Wel_Read_37_V2.spr</code>, absorbance/transmission at 600 nm</td></tr>
@@ -175,10 +291,11 @@
         <tr><th>Reads</th><td>About 10 reads; one full 192-well snapshot about every 7&ndash;8 minutes</td></tr>
         <tr><th>Output</th><td>Transmission <code>.txt</code> files from the plate reader plus the planning workbook, uploaded on the Manage data tab</td></tr>
       </table>
-    </div>
-
-    <div class="card">
-      <h2>How to use it</h2>
+      </div>
+    </details>
+    <details class="gx-acc">
+      <summary>How to use it</summary>
+      <div class="gx-body">
       <div class="twocol">
         <div>
           <h3>Everyone: Analyze</h3>
@@ -203,10 +320,11 @@
           </ol>
         </div>
       </div>
-    </div>
-
-    <div class="card">
-      <h2>Reading the results</h2>
+      </div>
+    </details>
+    <details class="gx-acc">
+      <summary>Reading the results</summary>
+      <div class="gx-body">
       <table>
         <tr><th style="width:26%">%T (transmission)</th><td>Light passing through the well at 600 nm. Low %T = turbid.</td></tr>
         <tr><th>Precipitated well</th><td>A well below the threshold (75 %T by default). The map shows a black line where %T crosses it.</td></tr>
@@ -220,21 +338,24 @@
         <tr><th>Run quality</th><td>0&ndash;100 score for a plate. It drops for isolated wells that disagree with all their neighbours (bubble or short fill), unreadable wells, too few reads, or a plate still changing. Green &ge;80, amber 50&ndash;79, red &lt;50.</td></tr>
         <tr><th>Limits</th><td>An optical screen of clear solutions. It shows where and how strongly turbidity develops, not what the precipitate is. Maps are interpolated between wells.</td></tr>
       </table>
-    </div>
-
-    <div class="card">
-      <h2>What to run next <span class="beta">BETA</span></h2>
+      </div>
+    </details>
+    <details class="gx-acc">
+      <summary>What to run next <span class="beta">BETA</span></summary>
+      <div class="gx-body">
       <p class="sub">On Analyze, tick experiments and press <b>What to run next</b>. Inside each map it finds where the clear/turbid boundary is least certain and proposes a few compositions plus a zoomed range for a follow-up plate. Across a set it finds the polymer &times; surfactant pairs that do not behave like the rest, and predicts missing pairs with an error bar.
         <b>It gets better as you run more:</b> every new well shrinks the gaps along the boundary, and every new pair lowers the model's leave-one-out error. These are suggestions, not results.</p>
-    </div>
-
-    <div class="card">
-      <h2>Difference map</h2>
+      </div>
+    </details>
+    <details class="gx-acc">
+      <summary>Difference map</summary>
+      <div class="gx-body">
       <p class="sub">Tick exactly two experiments on Analyze and press <b>Difference map</b>: red where the first is more turbid than the second, blue where the second is more turbid, with both clear/turbid lines drawn. It only compares the composition range both plates share.</p>
-    </div>
-
-    <div class="card">
-      <h2>Modeling dataset: what each column means</h2>
+      </div>
+    </details>
+    <details class="gx-acc">
+      <summary>Modeling dataset: what each column means</summary>
+      <div class="gx-body">
       <p class="sub">Download from Data &amp; Nexus (method owner) or from the link on Analyze. One row per well &times; read.</p>
       <table>
         <tr><th style="width:26%">experiment_id / experiment_name</th><td>Experiment identity; the name follows the naming standard.</td></tr>
@@ -251,13 +372,17 @@
         <tr><th>transmission_pct, absorbance</th><td>%T at 600 nm and absorbance = 2 &minus; log10(%T).</td></tr>
         <tr><th>precipitated</th><td>1 if %T is below the threshold chosen at download (75 by default), else 0.</td></tr>
       </table>
-    </div>
-
-    <div class="card">
-      <h2>Naming standard</h2>
+      </div>
+    </details>
+    <details class="gx-acc">
+      <summary>Naming standard</summary>
+      <div class="gx-body">
       <p class="sub">Name = <code>&lt;surfactant system&gt; x &lt;polymer&gt;</code>, e.g. <code>SLS x N3196</code> or <code>8/7/2 SLE3S SLS CAPB x JR30M</code>. The description holds the run date, blend, polymer, pH, water and notes. A repeat of the same composition is called <i>(run 2)</i>. Tests and failed runs are <b>archived</b> (hidden, never deleted).</p>
       <p class="sub" style="margin:0;">Questions or want your samples run? Contact <b>Kyla Fung</b>, <a href="mailto:fung.k.1@pg.com">fung.k.1@pg.com</a> (Beauty Analytical Sciences).</p>
-    </div>
+      </div>
+    </details>
+
+    <p class="gx-cta">Questions or want your samples run? Contact <b>Kyla Fung</b>, <a href="mailto:fung.k.1@pg.com">fung.k.1@pg.com</a> (Beauty Analytical Sciences).</p>
   </div>
 </section>
 
