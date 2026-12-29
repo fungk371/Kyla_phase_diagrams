@@ -164,7 +164,8 @@
   .gx { max-width:1040px; margin:0 auto; padding:36px 22px 44px; }
   .gx-hero { text-align:center; padding:6px 0 10px; }
   .gx-hero h2 { margin:0 0 10px; font-size:32px; letter-spacing:-.4px; color:#1F3A5F; }
-  .gx-hero p { margin:0 auto; max-width:600px; font-size:16px; line-height:1.55; color:#53606e; }
+  .gx-hero p { margin:0 auto; max-width:680px; font-size:16px; line-height:1.55; color:#53606e; }
+  .gx-hero .gx-note { margin-top:12px; font-size:13.5px; color:#6b7a8a; }
   .gx-eyebrow { text-align:center; font-size:12px; font-weight:800; letter-spacing:2.2px; text-transform:uppercase; color:#6b7a8a; margin:38px 0 16px; }
   .gx-lead { text-align:center; max-width:640px; margin:-4px auto 16px; font-size:14px; line-height:1.55; color:#53606e; }
   .gx-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:16px; }
@@ -228,8 +229,9 @@
 <section id="panel-guide" class="panel">
   <div class="gx">
     <div class="gx-hero">
-      <h2>See where your system coacervates</h2>
-      <p>Map %T over any two factors, compare systems quickly and take a report with you. Every experiment keeps its batch IDs, so results trace back to Nexus.</p>
+      <h2>See where your system turns turbid</h2>
+      <p>The Hamilton STAR builds 192 compositions on one plate and the plate reader follows transmission at 600 nm for about 70 minutes. Map %T over two variables to see where a system stays clear, turns turbid or precipitates, then take a report with you. Every experiment keeps its batch IDs, so results trace back to Nexus.</p>
+      <p class="gx-note">Ternary (three-component) diagrams can be run on the same Hamilton method on request. This site maps two variables at a time.</p>
     </div>
 
     <div class="gx-eyebrow">What you can do</div>
@@ -242,7 +244,7 @@
       <a href="#" class="gx-card" onclick="document.querySelector('.step[data-top=analyze]').click(); return false;">
         <div class="gx-ico"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></div>
         <h4>Analyze</h4>
-        <p>Pick experiments and two factors, then read the maps, ranking and dilution curves. Low %T means turbid.</p>
+        <p>Pick experiments and any two varied factors (surfactant, co-surfactant, polymer, salt, pH, hardness). Read the maps, ranking, dilution curves and kinetics. Wells below 75 %T count as precipitated.</p>
       </a>
       <a href="#" class="gx-card" onclick="document.querySelector('.step[data-top=analyze]').click(); return false;">
         <div class="gx-ico"><svg viewBox="0 0 24 24"><path d="M12 4v10M8 10l4 4 4-4M5 20h14"/></svg></div>
