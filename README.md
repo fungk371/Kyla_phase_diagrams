@@ -25,6 +25,24 @@ Tick experiments, choose the two factors for the map axes, and **Build report**:
 - kinetics (plate-average %T over time, t95)
 - **Download report (.docx)**: everything above in one Word file
 
+### Three variables (2D or 3D)
+
+A plate varies two factors (surfactant x polymer). A third variable is a setting that is fixed on each plate but differs
+between the ticked experiments, for example **co-surfactant share** (0 / 25 / 50 % of the surfactant), pH or water hardness.
+Analyze offers every such setting under **Third variable** (co-surfactant share is chosen automatically when present). **Map view**:
+Auto (2D maps, plus 3D when a third variable is set), 2D only, or 3D only. The 3D view stacks one %T map per level of the third
+variable (one figure per polymer / pH / water combination) and the summary adds an "Effect of ..." line. Code: `phase_report.series_factors`,
+`render_stack3d`. The co-surfactant share is derived as `cosurfactant_pct / (surfactant_pct + cosurfactant_pct)`; the surfactant axis is the
+primary surfactant (e.g. rhamnolipid) and the co-surfactant follows from the share.
+
+### Reads without a volumes sheet
+
+Upload results > source **No sheet: standard 16 x 12 grid** stores plate-reader reads when the Excel sheet is not to hand: the default
+design (16 log-spaced surfactant levels 0.14-5 %, 12 polymer levels 0.004-0.1 %, 250 uL) gives every well's composition, and file names like
+`20260306 Rham_CAPB_75_25_AMT_7gpg` pre-fill surfactant, co-surfactant, share, polymer and water. The order of levels along the plate differs
+between method versions (polymer or surfactant changing fastest), so it is detected from the data (a real phase map is smooth) and written to
+the experiment's record. Stock volumes and batch ids stay empty; code in `phase_grid.py`.
+
 Definitions follow the technical report: a well is precipitated below 75 %T; strength is the mean of 100 - %T over
 precipitated wells; t95 is the first read where plate-average %T reaches 95 % of its final value.
 

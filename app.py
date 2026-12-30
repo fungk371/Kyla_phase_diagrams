@@ -30,6 +30,7 @@ from flask import Flask, jsonify, render_template, request, send_file  # noqa: E
 import phase_access  # noqa: E402
 import phase_blob as blob  # noqa: E402
 import phase_data as data  # noqa: E402
+import phase_grid as grid  # noqa: E402
 import phase_naming as naming  # noqa: E402
 import phase_nexus as nexus  # noqa: E402
 import phase_next as nextrun  # noqa: E402
@@ -541,12 +542,15 @@ def upload_scan():
                 sources.append({"value": "stored", "label": "Sheet saved with this experiment"})
             if plan_id:
                 sources.append({"value": "plan", "label": f"Rebuild the sheet from plan {plan_id}"})
+            sources.append({"value": "grid", "label": grid.SOURCE_LABEL})
             new_id = (Path(book).stem if book else g["key"])
             spec = (plan or {}).get("spec", {})
             groups.append({
                 **g, "experiment_id": existing_id or new_id, "existing": bool(existing_id),
                 "name": names.get(existing_id) or (plan or {}).get("name") or new_id,
-                "plan_id": plan_id, "sources": sources, "excel_source": sources[0]["value"] if sources else "",
+                "plan_id": plan_id, "sources": sources,
+                "excel_source": next((s["value"] for s in sources if s["value"] != "grid"), ""),
+                "guess": grid.guess_from_key(g["key"]),
                 "worksheet_id": (plan or {}).get("worksheet_id", ""),
                 "type": spec.get("exp_type") if spec.get("exp_type") not in (None, data.AUTO) else "",
                 "ph": spec.get("ph", ""), "water": spec.get("water_label", ""), "tags": spec.get("tags", ""),
@@ -578,6 +582,8 @@ def _ingest_group(folder: Path, group: dict, item: dict) -> dict:
     elif source == "plan" and plan:
         workbook = work / (_stem(experiment_id, "experiment") + ".xlsx")
         workbook.write_bytes(planner.build_workbook(planner.plan_phase(plan["spec"])))
+    elif source == "grid":
+        workbook = None
     else:
         raise ValueError("No volumes sheet available. Upload the Excel sheet that was run, or pick a saved plan to rebuild it.")
     txt_dir = work / "transmission"
@@ -586,10 +592,23 @@ def _ingest_group(folder: Path, group: dict, item: dict) -> dict:
         shutil.copy2(folder / name, txt_dir / name)
 
     name = (existing or {}).get("experiment_name") or str(item.get("name") or "").strip() or (plan or {}).get("name") or experiment_id
-    store.ingest(workbook, txt_dir, experiment_id, name)
-    UPLOADS_DIR.mkdir(exist_ok=True)
-    if workbook.resolve() != _stored_workbook(experiment_id).resolve():
-        shutil.copy2(workbook, _stored_workbook(experiment_id))
+    if workbook is None:
+        spec = item.get("grid") or {}
+        if not str(spec.get("surfactant") or "").strip() or not str(spec.get("polymer") or "").strip():
+            raise ValueError("Enter the surfactant and the polymer for a run without a volumes sheet.")
+        store._ensure_schema()
+        cosurf = str(spec.get("cosurfactant") or "").strip()
+        share = float(spec.get("cosurf_share_pct") or 0) if cosurf else 0.0
+        grid_info = grid.ingest_standard_grid(
+            store.DB_PATH, experiment_id, name, txt_dir,
+            surfactant_label_text=grid.surfactant_label(str(spec["surfactant"]).strip(), cosurf, share, str(item.get("ph") or spec.get("ph") or "")),
+            polymer=str(spec["polymer"]).strip(), cosurfactant=cosurf, cosurf_share_pct=share,
+            hardness_gpg=float(spec.get("hardness_gpg") or 7.0))
+    else:
+        store.ingest(workbook, txt_dir, experiment_id, name)
+        UPLOADS_DIR.mkdir(exist_ok=True)
+        if workbook.resolve() != _stored_workbook(experiment_id).resolve():
+            shutil.copy2(workbook, _stored_workbook(experiment_id))
 
     worksheet = str(item.get("worksheet_id") or "").strip()
     if worksheet:
@@ -608,6 +627,9 @@ def _ingest_group(folder: Path, group: dict, item: dict) -> dict:
 
     details = data.experiment_details(experiment_id)
     warnings = []
+    if workbook is None:
+        warnings.append("No volumes sheet: concentrations come from the standard 16 x 12 design (" +
+                        grid.LAYOUT_TEXT[grid_info["layout"]] + "); stock volumes and batch ids are empty")
     used = [k for k, v in (details.get("stocks") or {}).items() if v and k in ("AS1", "AS2", "PS1", "PS2")]
     missing = [k for k in used if k not in (details.get("stock_ids") or {})]
     if missing:
@@ -750,27 +772,30 @@ def metrics():
 def factors():
     """Factors that vary in the selected experiments (the choices for the map axes)."""
     try:
-        return jsonify({"ok": True, "factors": report.available_factors(_json().get("experiment_ids") or []),
-                        "groups": report.GROUPS})
+        ids = _json().get("experiment_ids") or []
+        factors_, series_ = report.factor_choices(ids)
+        return jsonify({"ok": True, "factors": factors_, "series": series_, "groups": report.GROUPS})
     except Exception as exc:  # noqa: BLE001
         return _fail(exc, trace=True)
 
 
+def _run_report(body: dict) -> dict:
+    when = body.get("when", "equilibrium")
+    if when not in ("equilibrium", "last", "cutoff"):
+        when = float(when)
+    ratios = [float(r) for r in re.split(r"[,\s]+", str(body.get("ratios", "")).strip()) if r] or None
+    return report.build_report(
+        body.get("experiment_ids") or [], str(body.get("x") or "surfactant_pct"),
+        str(body.get("y") or "polymer_pct"), float(body.get("threshold", 75)), when,
+        float(body.get("cutoff_min", 46)), str(body.get("group_by") or "polymer"), ratios,
+        str(body.get("title", "")), str(body.get("z") or ""), str(body.get("view") or "auto"))
+
+
 @app.route("/api/report", methods=["POST"])
 def build_report():
-    """Maps, summary, ranking, dilution curves and kinetics for the selected experiments."""
+    """Maps (2D, plus 3D with a third variable), summary, ranking, dilution curves and kinetics."""
     try:
-        body = _json()
-        when = body.get("when", "equilibrium")
-        if when not in ("equilibrium", "last", "cutoff"):
-            when = float(when)
-        ratios = [float(r) for r in re.split(r"[,\s]+", str(body.get("ratios", "")).strip()) if r] or None
-        result = report.build_report(
-            body.get("experiment_ids") or [], str(body.get("x") or "surfactant_pct"),
-            str(body.get("y") or "polymer_pct"), float(body.get("threshold", 75)), when,
-            float(body.get("cutoff_min", 46)), str(body.get("group_by") or "polymer"), ratios,
-            str(body.get("title", "")))
-        return jsonify(result)
+        return jsonify(_run_report(_json()))
     except Exception as exc:  # noqa: BLE001
         return _fail(exc, trace=True)
 
@@ -780,15 +805,7 @@ def report_docx():
     """Same selections as /api/report, returned as a Word document."""
     try:
         body = _json()
-        when = body.get("when", "equilibrium")
-        if when not in ("equilibrium", "last", "cutoff"):
-            when = float(when)
-        ratios = [float(r) for r in re.split(r"[,\s]+", str(body.get("ratios", "")).strip()) if r] or None
-        result = report.build_report(
-            body.get("experiment_ids") or [], str(body.get("x") or "surfactant_pct"),
-            str(body.get("y") or "polymer_pct"), float(body.get("threshold", 75)), when,
-            float(body.get("cutoff_min", 46)), str(body.get("group_by") or "polymer"), ratios,
-            str(body.get("title", "")))
+        result = _run_report(body)
         if not result.get("ok"):
             return jsonify(result), 400
         content = report.build_docx(result, str(body.get("title", "")).strip())

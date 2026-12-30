@@ -231,7 +231,7 @@
     <div class="gx-hero">
       <h2>High-throughput phase mapping of polymer&ndash;surfactant systems</h2>
       <p>Each plate maps one system across a 16 &times; 12 grid of two composition variables (192 compositions, 250 &micro;L per well). Transmission at 600 nm is read in all wells over about 70 minutes. Wells below 75 %T are classed as precipitated and the rest as clear, which gives the extent, strength and timing of phase separation across the sampled composition space. Every experiment is tied to its Nexus batch IDs, so each phase diagram traces back to the stocks that made it.</p>
-      <p class="gx-note">Ternary (three-component) diagrams can be run on the same Hamilton method on request. This site maps two variables at a time.</p>
+      <p class="gx-note">Three-variable studies, for example surfactant &times; polymer &times; co-surfactant share, are run as a series of plates (one per level of the third variable) and shown as 2D maps and a stacked 3D map.</p>
     </div>
 
     <div class="gx-eyebrow">What you can do</div>
@@ -244,7 +244,7 @@
       <a href="#" class="gx-card" onclick="document.querySelector('.step[data-top=analyze]').click(); return false;">
         <div class="gx-ico"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></div>
         <h4>Analyze</h4>
-        <p>Pick experiments and any two varied factors (surfactant, co-surfactant, polymer, salt, pH, hardness). Read the maps, ranking, dilution curves and kinetics. Wells below 75 %T count as precipitated.</p>
+        <p>Pick experiments and any two varied factors (surfactant, co-surfactant, polymer, salt, pH, hardness). Add a third, such as co-surfactant share, for stacked 3D maps. Read the maps, ranking, dilution curves and kinetics. Wells below 75 %T count as precipitated.</p>
       </a>
       <a href="#" class="gx-card" onclick="document.querySelector('.step[data-top=analyze]').click(); return false;">
         <div class="gx-ico"><svg viewBox="0 0 24 24"><path d="M12 4v10M8 10l4 4 4-4M5 20h14"/></svg></div>
@@ -303,7 +303,7 @@
           <h3>Everyone: Analyze</h3>
           <ol class="how">
             <li>Open <b>Analyze</b>. Search or filter the experiments (experimental set, polymer, surfactant, pH, water, type, tag) and tick the ones to look at.</li>
-            <li>Choose the two factors for the map axes. The usual choice is surfactant &times; polymer; other varied factors appear automatically.</li>
+            <li>Choose the two factors for the map axes. The usual choice is surfactant &times; polymer; other varied factors appear automatically. If the ticked experiments also differ in a setting such as co-surfactant share, choose it as the <b>third variable</b> to get one map per level plus a stacked 3D map.</li>
             <li>Choose when to read each map: at its own <b>t95</b> (equilibrium), its last read, or a common time.</li>
             <li>Press <b>Build report</b>. Read the summary, maps, ranking, dilution curves and kinetics.</li>
             <li>Press <b>Download report (.docx)</b> for a Word file, or download the ranking as CSV.</li>
@@ -618,6 +618,11 @@
         <div><span class="muted">Map y-axis</span><select id="anY"></select></div>
         <div><span class="muted">Show each map at</span><select id="anWhen"><option value="equilibrium">its t95 read (equilibrium)</option><option value="last">its last read</option><option value="cutoff">a common time (cutoff below)</option></select></div>
         <div><span class="muted">Group results by</span><select id="anGroup"></select></div>
+      </div>
+      <div class="row">
+        <div class="wide"><span class="muted">Third variable (optional, for 3-variable studies)</span><select id="anZ"><option value="">None &mdash; 2 variables</option></select></div>
+        <div><span class="muted">Map view</span><select id="anView"><option value="auto">Auto (2D, plus 3D with a third variable)</option><option value="2d">2D maps only</option><option value="3d">3D only</option></select></div>
+        <div class="wide stat" id="anZHint" style="align-self:end;"></div>
       </div>
       <div class="row">
         <div><span class="muted">Clear above (%T)</span><input id="anThr" type="number" value="75" step="any"></div>
@@ -1090,21 +1095,31 @@ function renderUpGroups() {
       <div class="row"><div class="wide"><span class="muted">Volumes sheet</span><select class="u-src"></select></div>
         <div class="wide"><span class="muted">Linked plan</span><select class="u-plan">${planOpts}</select></div>
         <div><span class="muted">Nexus worksheet</span><input class="u-ws" placeholder="WS-\u2026"></div></div>
+      <div class="row u-grid"><div><span class="muted">Surfactant</span><input class="u-gs"></div>
+        <div><span class="muted">Co-surfactant (optional)</span><input class="u-gc" placeholder="e.g. CAPB"></div>
+        <div><span class="muted">Co-surfactant share (%)</span><input class="u-gsh" type="number" step="any" min="0" max="99"></div>
+        <div><span class="muted">Polymer</span><input class="u-gp"></div>
+        <div><span class="muted">Water (gpg)</span><input class="u-gw" type="number" step="any"></div></div>
       <div class="row u-new"><div class="wide"><span class="muted">Experiment type</span><input class="u-type" list="typeList" placeholder="auto-detect"></div>
         <div><span class="muted">pH</span><input class="u-ph"></div><div><span class="muted">Water type</span><input class="u-water"></div><div class="wide"><span class="muted">Tags</span><input class="u-tags"></div></div>
       <div class="stat u-hint" style="margin-top:6px;"></div></div>`).join('');
   document.querySelectorAll('#upGroups .gcard').forEach(card => {
     const g = j.groups[+card.dataset.i], q = (s) => card.querySelector(s);
-    const srcs = [...j.workbooks.map(w => ({ v: 'upload:' + w, l: 'Uploaded sheet: ' + w })), { v: 'stored', l: 'Sheet saved with this experiment' }, { v: 'plan', l: 'Rebuild from the linked plan' }];
+    const srcs = [...j.workbooks.map(w => ({ v: 'upload:' + w, l: 'Uploaded sheet: ' + w })), { v: 'stored', l: 'Sheet saved with this experiment' }, { v: 'plan', l: 'Rebuild from the linked plan' }, { v: 'grid', l: 'No sheet: standard 16 \u00d7 12 grid (0.14\u20135 % surfactant, 0.004\u20130.1 % polymer)' }];
     q('.u-src').innerHTML = srcs.map(s => `<option value="${esc(s.v)}">${esc(s.l)}</option>`).join('');
     q('.u-exp').value = g.existing ? g.experiment_id : ''; q('.u-id').value = g.existing ? '' : g.experiment_id; q('.u-name').value = g.existing ? '' : g.name;
-    q('.u-plan').value = g.plan_id || ''; q('.u-ws').value = g.worksheet_id || ''; q('.u-src').value = g.excel_source || (g.existing ? 'stored' : 'plan');
-    q('.u-type').value = g.type || ''; q('.u-ph').value = g.ph || ''; q('.u-water').value = g.water || ''; q('.u-tags').value = g.tags || '';
+    const guess = g.guess || {};
+    q('.u-plan').value = g.plan_id || ''; q('.u-ws').value = g.worksheet_id || ''; q('.u-src').value = g.excel_source || (guess.polymer ? 'grid' : (g.existing ? 'stored' : 'plan'));
+    q('.u-gs').value = guess.surfactant || ''; q('.u-gc').value = guess.cosurfactant || ''; q('.u-gsh').value = guess.cosurf_share_pct ?? ''; q('.u-gp').value = guess.polymer || ''; q('.u-gw').value = guess.hardness_gpg ?? 7;
+    q('.u-type').value = g.type || ''; q('.u-ph').value = g.ph || (/rhamnolipid/i.test(guess.surfactant || '') ? '7' : ''); q('.u-water').value = g.water || ''; q('.u-tags').value = g.tags || '';
     const refresh = () => {
       const id = q('.u-exp').value, e = EXPS.find(x => x.experiment_id === id);
       card.querySelectorAll('.u-new').forEach(el => el.style.display = id ? 'none' : '');
-      q('.u-hint').textContent = e ? `Adds to \u201c${e.experiment_name}\u201d, which has ${e.n_timepoints} read(s). Reads at the same time are replaced; new times are added.` : 'Creates a new experiment.';
+      q('.u-grid').style.display = q('.u-src').value === 'grid' ? '' : 'none';
+      q('.u-hint').textContent = (e ? `Adds to \u201c${e.experiment_name}\u201d, which has ${e.n_timepoints} read(s). Reads at the same time are replaced; new times are added.` : 'Creates a new experiment.')
+        + (q('.u-src').value === 'grid' ? ' Without the volumes sheet the concentrations come from the standard design; stock volumes and batch ids stay empty.' : '');
     };
+    q('.u-src').onchange = refresh;
     q('.u-exp').onchange = () => {
       const e = EXPS.find(x => x.experiment_id === q('.u-exp').value);
       if (e) { q('.u-plan').value = e.plan_id || ''; q('.u-src').value = (g.excel_source || '').startsWith('upload:') ? g.excel_source : (e.plan_id ? 'plan' : 'stored'); }
@@ -1119,6 +1134,7 @@ $('upGo').onclick = async () => {
   const items = [...document.querySelectorAll('#upGroups .gcard')].map(card => {
     const g = upData.groups[+card.dataset.i], q = (s) => card.querySelector(s), id = q('.u-exp').value;
     return { key: g.key, experiment_id: id || q('.u-id').value.trim(), name: q('.u-name').value, excel_source: q('.u-src').value, plan_id: q('.u-plan').value, worksheet_id: q('.u-ws').value,
+      ...(q('.u-src').value === 'grid' ? { ph: q('.u-ph').value, grid: { surfactant: q('.u-gs').value, cosurfactant: q('.u-gc').value, cosurf_share_pct: q('.u-gsh').value, polymer: q('.u-gp').value, hardness_gpg: q('.u-gw').value, ph: q('.u-ph').value } } : {}),
       ...(id ? {} : { type: q('.u-type').value, ph: q('.u-ph').value, water: q('.u-water').value, tags: q('.u-tags').value }) };
   });
   $('upGo').disabled = true; $('upResult').innerHTML = '<span class="muted">Ingesting\u2026 this can take a minute.</span>';
@@ -1181,7 +1197,7 @@ $('plStd').onclick = async () => {
 /* ---------- 4. analyze: report builder ---------- */
 const anIds = () => anBrowser.targets();
 const FACTOR_DEFAULTS = { x: 'surfactant_pct', y: 'polymer_pct' };
-let anSeq = 0;
+let anSeq = 0, lastSeries = [];
 function fillSelect(sel, options, wanted, fallback) {
   const keep = wanted || sel.value;
   sel.innerHTML = options.map(o => `<option value="${esc(o.key)}">${esc(o.label)}${o.n ? ` (${o.n})` : ''}</option>`).join('');
@@ -1199,8 +1215,20 @@ async function anRefresh() {
   fillSelect($('anX'), f, xKeep, FACTOR_DEFAULTS.x);
   fillSelect($('anY'), f, yKeep, FACTOR_DEFAULTS.y);
   if ($('anX').value === $('anY').value && f.length > 1) $('anY').value = f.find(o => o.key !== $('anX').value).key;
+  fillZ(lastSeries = j.series || []);
   if (!$('anGroup').options.length) { $('anGroup').innerHTML = ['polymer', 'surfactant', 'ph', 'water', 'type'].filter(k => j.groups[k]).map(k => `<option value="${k}">${esc(j.groups[k])}</option>`).join('') + '<option value="none">No grouping</option>'; $('anGroup').value = 'polymer'; }
 }
+// Third variable: settings that are fixed on each plate but differ between the ticked experiments (co-surfactant share, pH, water ...).
+function fillZ(series) {
+  const sel = $('anZ'), keep = sel.value, touched = sel.dataset.touched === '1';
+  sel.innerHTML = '<option value="">None \u2014 2 variables</option>' + series.map(s => `<option value="${esc(s.key)}">${esc(s.label)} \u2014 levels ${s.levels.map(v => +v.toFixed(3)).join(', ')}</option>`).join('');
+  const keys = series.map(s => s.key);
+  sel.value = touched ? (keys.includes(keep) ? keep : '') : (keys.includes('cosurf_share_pct') ? 'cosurf_share_pct' : '');
+  $('anZHint').textContent = series.length
+    ? (sel.value ? 'Three variables: the x and y maps are repeated at each level of this setting and stacked in 3D.' : 'These experiments also differ in ' + series.map(s => s.label.toLowerCase()).join(', ') + '. Pick one to see 3D maps.')
+    : 'The ticked experiments do not differ in any other setting, so there is no third variable to show.';
+}
+$('anZ').onchange = () => { $('anZ').dataset.touched = '1'; fillZ(lastSeries); };
 const csvCell = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 function tableCsv(rows) {
   const cols = [['rank', '#'], ['name', 'Experiment'], ['surfactant', 'Surfactant'], ['polymer', 'Polymer'], ['ph', 'pH'], ['water', 'Water'], ['type', 'Type'], ['read_min', 'Read (min)'], ['precipitated_pct', 'Precipitated (%)'], ['strength', 'Strength'], ['mean_t', 'Mean %T'], ['t95', 't95 (min)'], ['response', 'Response'], ['kinetic_class', 'Timing']];
@@ -1215,6 +1243,7 @@ function renderReport(j) {
   h += `<div class="card"><div class="row" style="align-items:center;"><button class="primary" id="anDocx">Download report (.docx)</button><span class="stat">Summary, maps, ranking, dilution curves and kinetics in one Word file.</span></div><div class="msg" id="anDocxMsg"></div></div>`;
   h += `<div class="card"><h2>Summary</h2>${j.summary.map(s => `<div class="sumbox"><b>${esc(s.title)}</b>${esc(s.text)}</div>`).join('')}</div>`;
   if (j.map_image) h += figureBlock('Phase maps', 'Transmission over the chosen factors. Black line = clear/turbid threshold; tag = % of wells precipitated.', j.map_image, 'phase_maps.png');
+  (j.map3d_images || []).forEach((m, i) => { h += figureBlock('3D phase map: ' + m.title, 'One transmission map per level of the third variable (' + m.levels.join(', ') + '), stacked. Black line = clear/turbid threshold.', m.image, 'phase_map_3d_' + (i + 1) + '.png'); });
   h += `<div class="card"><h2>Ranking</h2><p class="sub">Ordered by share of wells precipitated, then strength. Response: Negligible &lt;5%, Limited &lt;25%, Moderate &lt;50%, Broad &ge;50%. Timing compares t95 with the common cutoff.</p>
     <div class="scroll tall"><table><thead><tr><th>#</th><th>Experiment</th><th>Surfactant</th><th>Polymer</th><th>pH</th><th>Precipitated %</th><th>Strength</th><th>Mean %T</th><th>t95 (min)</th><th>Response</th><th>Timing</th><th title="Run quality 0-100">Quality</th></tr></thead><tbody>` +
     j.table.map(r => `<tr><td>${r.rank}</td><td>${esc(r.name)}</td><td>${esc(r.surfactant)}</td><td>${esc(r.polymer)}</td><td>${esc(r.ph)}</td><td>${r.precipitated_pct ?? ''}</td><td>${r.strength ?? ''}</td><td>${r.mean_t ?? ''}</td><td>${r.t95 ?? ''}</td><td class="rc-${esc(r.response)}">${esc(r.response)}</td><td>${esc(r.kinetic_class)}</td><td><span class="qd q-${esc(r.quality_level)}"></span>${r.quality ?? ''}</td></tr>`).join('') +
@@ -1233,10 +1262,11 @@ $('anBuild').onclick = async () => {
   const ids = anIds();
   if (!ids.length) return say($('anMsg'), 'Tick or click at least one experiment first.', 'err');
   if ($('anX').value === $('anY').value) return say($('anMsg'), 'Choose two different factors for the x and y axes.', 'err');
+  if ($('anZ').value && [$('anX').value, $('anY').value].includes($('anZ').value)) return say($('anMsg'), 'The third variable must differ from the x and y axes.', 'err');
   say($('anMsg'), `Building report for ${ids.length} experiment${ids.length === 1 ? '' : 's'}\u2026`);
   $('anBuild').disabled = true;
   try {
-    anLastBody = { experiment_ids: ids, x: $('anX').value, y: $('anY').value, when: $('anWhen').value, group_by: $('anGroup').value,
+    anLastBody = { experiment_ids: ids, x: $('anX').value, y: $('anY').value, z: $('anZ').value, view: $('anView').value, when: $('anWhen').value, group_by: $('anGroup').value,
       threshold: $('anThr').value, cutoff_min: $('anCut').value, ratios: $('anRatios').value, title: $('anTitle').value };
     const j = await api('api/report', anLastBody);
     if (!j.ok) { say($('anMsg'), j.error || 'Could not build the report.', 'err'); return; }

@@ -33,6 +33,7 @@ FACTORS = [
     ("surfactant_pct", "Surfactant (%)"),
     ("polymer_pct", "Polymer (%)"),
     ("cosurfactant_pct", "Co-surfactant (%)"),
+    ("cosurf_share_pct", "Co-surfactant share (%)"),
     ("additive_pct", "Additive / salt (%)"),
     ("water_hardness_gpg", "Water hardness (gpg)"),
     ("ph", "pH"),
@@ -76,6 +77,12 @@ def load(experiment_id: str) -> pd.DataFrame:
         extra = df["factors_json"].map(lambda s: json.loads(s) if isinstance(s, str) and s.startswith("{") else {})
         for key in sorted({k for d in extra for k in d}):
             df[f"x:{key}"] = pd.to_numeric(extra.map(lambda d, k=key: d.get(k)), errors="coerce")
+    cosurf_name = df["cosurfactant_name"].dropna().astype(str) if "cosurfactant_name" in df else pd.Series(dtype=str)
+    if len(cosurf_name) and cosurf_name.str.strip().str.lower().ne("none").any() and "surfactant_pct" in df:
+        # share of the total surfactant that is co-surfactant (0 for the 100/0 control)
+        cosurf = df["cosurfactant_pct"].fillna(0) if "cosurfactant_pct" in df else 0.0
+        total = df["surfactant_pct"] + cosurf
+        df["cosurf_share_pct"] = np.where(total > 0, 100.0 * cosurf / total.where(total > 0), np.nan)
     return df
 
 
@@ -102,16 +109,51 @@ def axis_label(df: pd.DataFrame, key: str) -> str:
     return factor_label(key)
 
 
-def available_factors(experiment_ids: list[str]) -> list[dict]:
+def available_factors(experiment_ids: list[str], frames: dict | None = None) -> list[dict]:
     """Factors that vary in at least one selected experiment, most widely varied first."""
     counts: dict[str, int] = {}
     for eid in experiment_ids:
-        df = load(eid)
+        df = frames[eid] if frames is not None else load(eid)
         for key in factor_keys(df) if not df.empty else []:
             counts[key] = counts.get(key, 0) + 1
     order = [k for k, _ in FACTORS]
     keys = sorted(counts, key=lambda k: (-counts[k], order.index(k) if k in order else 99, k))
     return [{"key": k, "label": factor_label(k), "n": counts[k]} for k in keys]
+
+
+SERIES_SKIP = {"surfactant_pct", "polymer_pct", "cosurfactant_pct"}
+
+
+def series_value(df: pd.DataFrame, key: str):
+    """The experiment's setting for a third variable (median over wells), or None if it was not recorded."""
+    if key not in df:
+        return None
+    value = pd.to_numeric(df[key], errors="coerce").median()
+    return None if pd.isna(value) else float(value)
+
+
+def series_factors(experiment_ids: list[str], frames: dict | None = None) -> list[dict]:
+    """Third-variable choices: settings that are fixed within each plate but differ between the selected experiments
+    (co-surfactant share, pH, water hardness, additive ...). Each level is one plate, so a 3-variable study is a series."""
+    values: dict[str, dict[str, float]] = {}
+    for eid in experiment_ids:
+        df = frames[eid] if frames is not None else load(eid)
+        if df.empty:
+            continue
+        for key in [k for k, _ in FACTORS if k not in SERIES_SKIP] + [c for c in df.columns if c.startswith("x:")]:
+            value = series_value(df, key)
+            if value is not None:
+                values.setdefault(key, {})[str(eid)] = round(value, 6)
+    order = [k for k, _ in FACTORS]
+    out = [{"key": k, "label": factor_label(k), "levels": sorted(set(v.values())), "n": len(v)}
+           for k, v in values.items() if len(set(v.values())) >= 2]
+    return sorted(out, key=lambda f: (order.index(f["key"]) if f["key"] in order else 99, f["key"]))
+
+
+def factor_choices(experiment_ids: list[str]) -> tuple[list[dict], list[dict]]:
+    """(axis factors, third-variable factors), loading each experiment once."""
+    frames = {eid: load(eid) for eid in experiment_ids}
+    return available_factors(experiment_ids, frames), series_factors(experiment_ids, frames)
 
 
 # --------------------------------------------------------------------------- #
@@ -393,6 +435,57 @@ def render_kinetics(items: list[dict], threshold: float) -> str:
     return _png(fig)
 
 
+def z_text(zk: str, value: float) -> str:
+    """'Co-surfactant share = 25 %' for a third-variable level."""
+    label = factor_label(zk)
+    unit = re.search(r"\(([^)]*)\)\s*$", label)
+    name = re.sub(r"\s*\([^)]*\)\s*$", "", label)
+    return f"{name} = {value:g}" + (f" {unit.group(1)}" if unit else "")
+
+
+def render_stack3d(title: str, panels: list[dict], xk: str, yk: str, zk: str, threshold: float, when_text: str) -> str:
+    """3D phase map: one %T surface per level of the third variable, stacked along the vertical axis."""
+    from matplotlib.cm import ScalarMappable
+    from matplotlib.colors import Normalize
+
+    levels = sorted(panels, key=lambda p: p["z"])
+    allx = pd.concat([p["df"][xk] for p in levels])
+    ally = pd.concat([p["df"][yk] for p in levels])
+    sx, sy = _scale(allx), _scale(ally)
+    to_axis = lambda v, s: np.log10(v) if s == "log" else v  # noqa: E731
+    fig = Figure(figsize=(8.6, 6.6))
+    ax = fig.add_subplot(111, projection="3d")
+    for i, p in enumerate(levels):
+        X, Y, Z = _grid(p["df"], xk, yk, 110, sx, sy)
+        gx, gy = to_axis(X, sx), to_axis(Y, sy)
+        ax.contourf(gx, gy, Z, zdir="z", offset=i, levels=np.linspace(0, 100, 21), cmap=CMAP, vmin=0, vmax=100, alpha=0.95)
+        ax.contour(gx, gy, Z, zdir="z", offset=i, levels=[threshold], colors="black", linewidths=1.6)
+    n = len(levels)
+    ax.set_zlim(-0.2, n - 0.8)
+    ax.set_zticks(range(n))
+    ax.set_zticklabels([f"{p['z']:g}" for p in levels], fontsize=9)
+    for set_ticks, set_labels, lo, hi, scale in ((ax.set_xticks, ax.set_xticklabels, allx.min(), allx.max(), sx),
+                                                  (ax.set_yticks, ax.set_yticklabels, ally.min(), ally.max(), sy)):
+        ticks = _nice_ticks(float(lo), float(hi), scale)
+        set_ticks([to_axis(t, scale) for t in ticks])
+        set_labels([f"{t:g}" for t in ticks], fontsize=8)
+    ax.set_xlim(to_axis(allx.min(), sx), to_axis(allx.max(), sx))
+    ax.set_ylim(to_axis(ally.min(), sy), to_axis(ally.max(), sy))
+    ax.set_xlabel(factor_label(xk) + ("  (log)" if sx == "log" else ""), fontsize=9, labelpad=8)
+    ax.set_ylabel(factor_label(yk) + ("  (log)" if sy == "log" else ""), fontsize=9, labelpad=8)
+    ax.set_zlabel(factor_label(zk), fontsize=9, labelpad=4)
+    ax.view_init(elev=28, azim=-58)
+    ax.set_box_aspect((1, 1, 1))
+    fig.suptitle(title, fontsize=13, fontweight="bold", color=INK, y=0.97)
+    cax = fig.add_axes([0.9, 0.3, 0.018, 0.4])
+    cbar = fig.colorbar(ScalarMappable(norm=Normalize(0, 100), cmap=CMAP), cax=cax)
+    cbar.set_label("Transmission (%T)", fontsize=9)
+    cbar.set_ticks([0, 25, 50, 75, 90])
+    fig.text(0.5, 0.015, f"One map per {z_text(zk, 0).split(' =')[0].lower()} level, {when_text}. Black line = {threshold:g} %T; "
+             "green = clear, orange/red = turbid.", ha="center", fontsize=8.5, color=MUTED)
+    return _png(fig, dpi=110)
+
+
 # --------------------------------------------------------------------------- #
 # plain-language summary
 # --------------------------------------------------------------------------- #
@@ -495,10 +588,17 @@ def write_summary(rows: list[dict], group_by: str, xl: str, yl: str, threshold: 
 # --------------------------------------------------------------------------- #
 def build_report(experiment_ids: list[str], xk: str = "surfactant_pct", yk: str = "polymer_pct",
                  threshold: float = DEFAULT_THRESHOLD, when="equilibrium", cutoff: float = DEFAULT_CUTOFF,
-                 group_by: str = "polymer", ratios: list[float] | None = None, title: str = "") -> dict:
+                 group_by: str = "polymer", ratios: list[float] | None = None, title: str = "",
+                 zk: str = "", view: str = "auto") -> dict:
+    """``zk`` = optional third variable (a setting that differs between the selected plates, e.g. co-surfactant share).
+    ``view``: auto (2D maps, plus 3D when a third variable is set), 2d, or 3d (3D only)."""
     ids = [str(e).strip() for e in experiment_ids if str(e).strip()]
     if not ids:
         return {"ok": False, "error": "Select at least one experiment."}
+    zk = str(zk or "").strip()
+    if zk in (xk, yk):
+        return {"ok": False, "error": "The third variable must differ from the x and y axes."}
+    view = view if view in ("auto", "2d", "3d") else "auto"
     meta = library()
     xl_default, yl_default = factor_label(xk), factor_label(yk)
     rows, panels, notes = [], [], []
@@ -514,12 +614,13 @@ def build_report(experiment_ids: list[str], xk: str = "surfactant_pct", yk: str 
         sub = df[df["timepoint_minutes"] == tp]
         metrics = plate_metrics(sub, threshold)
         system = name.rsplit(" x ", 1)[0] if " x " in name else ""  # standard surfactant system, e.g. SCG, 8/7/2 SLE3S SLS CAPB
+        zval = series_value(sub, zk) if zk else None
         row = {"experiment_id": eid, "name": name, "surfactant": system or info.get("surfactant_label", ""),
                "polymer": info.get("polymer", ""), "ph": info.get("ph", ""), "water": info.get("water", ""),
                "type": info.get("type", ""), "read_min": round(tp, 1), "t95": None if kin["t95"] is None else round(kin["t95"], 1),
                **metrics, "response": response_class(metrics["precipitated_pct"]),
                "kinetic_class": kinetic_class(kin["t95"], kin["times"], cutoff, metrics["precipitated_pct"]),
-               "surfactant_label": info.get("surfactant_label", ""), "df": None}
+               "surfactant_label": info.get("surfactant_label", ""), "z": zval, "df": None}
         import phase_quality  # local import: phase_quality imports this module
 
         q = phase_quality.run_quality(df, when, cutoff)
@@ -532,7 +633,12 @@ def build_report(experiment_ids: list[str], xk: str = "surfactant_pct", yk: str 
             notes.append(f"{name}: {xl_default} and {yl_default} are not both varied here, so it is in the table "
                          "but not on the maps.")
             continue
-        panels.append({"row": row, "df": sub, "kin": kin, "title": _short({**info, "experiment_name": name})})
+        if zk and zval is None:
+            notes.append(f"{name}: no value for {factor_label(zk)}, so it is left out of the 3-variable views.")
+        title_text = _short({**info, "experiment_name": name})
+        if zval is not None:
+            title_text += f"\n{z_text(zk, zval)}"
+        panels.append({"row": row, "df": sub, "kin": kin, "title": title_text, "z": zval})
     rows = [r for r in rows if r["precipitated_pct"] is not None]
     rows.sort(key=lambda r: (-(r["precipitated_pct"] or 0), -(r["strength"] or 0)))
     for i, r in enumerate(rows, 1):
@@ -541,20 +647,32 @@ def build_report(experiment_ids: list[str], xk: str = "surfactant_pct", yk: str 
         return {"ok": False, "error": "No measurements found for the selected experiments.", "notes": notes}
 
     rank_of = {r["experiment_id"]: r["rank"] for r in rows}
-    panels.sort(key=lambda p: (group_value(p["row"], group_by) if group_by in GROUPS else "", rank_of[p["row"]["experiment_id"]]))
+    panels.sort(key=lambda p: (group_value(p["row"], group_by) if group_by in GROUPS else "",
+                               p["z"] if p["z"] is not None else float("inf"), rank_of[p["row"]["experiment_id"]]))
     shown = panels[:MAX_PANELS]
     if len(panels) > MAX_PANELS:
         notes.append(f"Maps show the first {MAX_PANELS} of {len(panels)} experiments; the table lists all.")
     when_text = {"equilibrium": "at each experiment's t95 read", "last": "at each experiment's last read",
                  "cutoff": f"at the read nearest {cutoff:g} min"}.get(when, f"at the read nearest {when} min")
     result: dict = {"ok": True, "notes": notes, "when_text": when_text,
-                    "settings": analysis_settings(xk, yk, threshold, when, cutoff, group_by, len(rows))}
+                    "settings": analysis_settings(xk, yk, threshold, when, cutoff, group_by, len(rows), zk, view)}
     result["table"] = [{k: v for k, v in r.items() if k != "df"} for r in rows]
     result["summary"] = write_summary(rows, group_by, xl_default, yl_default, threshold, when_text, cutoff)
+    if zk:
+        by_z = z_summary(rows, zk)
+        if by_z:
+            result["summary"].insert(1, by_z)
     if shown:
         heading = (title or "").strip() or (f"{shown[0]['title']}" if len(shown) == 1 else
-                                            f"Coacervation phase diagrams: {xl_default} vs {yl_default}")
-        result["map_image"] = render_maps(shown, xk, yk, threshold, heading, when_text)
+                                            f"Coacervation phase diagrams: {xl_default} vs {yl_default}"
+                                            + (f", by {factor_label(zk).split(' (')[0].lower()}" if zk else ""))
+        want_3d = bool(zk) and view in ("auto", "3d")
+        if view != "3d" or not zk:
+            result["map_image"] = render_maps(shown, xk, yk, threshold, heading, when_text)
+        if view == "3d" and not zk:
+            notes.append("A 3D view needs a third variable; showing the 2D maps instead.")
+        if want_3d:
+            result["map3d_images"] = stack_images(shown, group_by, xk, yk, zk, threshold, when_text, notes)
         concentration = xk.endswith("_pct") and yk.endswith("_pct")
         if concentration:
             used = ratios or auto_ratios(shown, xk, yk)
@@ -575,7 +693,68 @@ def build_report(experiment_ids: list[str], xk: str = "surfactant_pct", yk: str 
     return result
 
 
-def analysis_settings(xk, yk, threshold, when, cutoff, group_by, n_experiments) -> list[tuple[str, str]]:
+def z_summary(rows: list[dict], zk: str) -> dict | None:
+    """How the response moves with the third variable (average over the experiments at each level)."""
+    levels: dict[float, list[float]] = {}
+    for r in rows:
+        if r.get("z") is not None and r["precipitated_pct"] is not None:
+            levels.setdefault(round(r["z"], 6), []).append(r["precipitated_pct"])
+    if len(levels) < 2:
+        return None
+    ordered = sorted(levels.items())
+    parts = [f"{z_text(zk, z)}: {np.mean(v):.0f}% of wells precipitated (n = {len(v)})" for z, v in ordered]
+    first, last = np.mean(ordered[0][1]), np.mean(ordered[-1][1])
+    change = last - first
+    trend = ("is about the same" if abs(change) < 3 else
+             f"is {abs(change):.0f} points {'higher' if change > 0 else 'lower'}")
+    return {"title": f"Effect of {factor_label(zk).split(' (')[0].lower()}",
+            "text": "; ".join(parts) + f". From the lowest to the highest level the precipitated share {trend}. "
+                    "Each level is a separate plate, so small differences can be run-to-run variation."}
+
+
+def stack_images(panels: list[dict], group_by: str, xk: str, yk: str, zk: str, threshold: float, when_text: str,
+                 notes: list[str]) -> list[dict]:
+    """One 3D stack per polymer / pH / water combination that has at least two levels of the third variable."""
+    groups: dict[tuple, list[dict]] = {}
+    for p in panels:
+        if p["z"] is None:
+            continue
+        r = p["row"]
+        groups.setdefault((r.get("polymer") or "", r.get("ph") or "", r.get("water") or ""), []).append(p)
+    out = []
+    for (polymer, ph, water), items in sorted(groups.items()):
+        distinct = {round(p["z"], 6) for p in items}
+        label = " \u00b7 ".join(x for x in (polymer, f"pH {ph}" if ph else "", water) if x) or "experiments"
+        if len(distinct) < 2:
+            notes.append(f"3D view skipped for {label}: it has only one level of {factor_label(zk)}.")
+            continue
+        if len(out) >= 6:
+            notes.append("3D views show the first 6 groups; narrow the selection to see the others.")
+            break
+        # replicate plates at one level: keep the strongest-quality one (first after sorting) for the surface
+        seen, picked = set(), []
+        for p in sorted(items, key=lambda p: (p["z"], -(p["row"].get("quality") or 0))):
+            if round(p["z"], 6) not in seen:
+                seen.add(round(p["z"], 6))
+                picked.append(p)
+        if len(items) > len(picked):
+            notes.append(f"3D view for {label}: {len(items) - len(picked)} repeat plate(s) at the same level are shown in the 2D "
+                         "maps only.")
+        try:
+            image = render_stack3d(f"{label}: {xl_short(xk)} x {xl_short(yk)} x {factor_label(zk).split(' (')[0].lower()}",
+                                   picked, xk, yk, zk, threshold, when_text)
+        except Exception as exc:  # noqa: BLE001
+            notes.append(f"3D view for {label} could not be drawn: {exc}")
+            continue
+        out.append({"title": label, "image": image, "levels": sorted(distinct)})
+    return out
+
+
+def xl_short(key: str) -> str:
+    return factor_label(key).split(" (")[0].lower()
+
+
+def analysis_settings(xk, yk, threshold, when, cutoff, group_by, n_experiments, zk="", view="auto") -> list[tuple[str, str]]:
     """What produced this report, so it can be reproduced or questioned months later."""
     import datetime as dt
     import subprocess
@@ -588,7 +767,9 @@ def analysis_settings(xk, yk, threshold, when, cutoff, group_by, n_experiments) 
     read = {"equilibrium": "each experiment's t95 read", "last": "each experiment's last read",
             "cutoff": f"the read nearest {cutoff:g} min"}.get(when, f"the read nearest {when} min")
     return [("Report date", dt.date.today().isoformat()), ("Experiments", str(n_experiments)),
-            ("Map axes", f"{factor_label(xk)} (x) vs {factor_label(yk)} (y)"), ("Read analysed", read),
+            ("Map axes", f"{factor_label(xk)} (x) vs {factor_label(yk)} (y)"),
+            *([("Third variable", f"{factor_label(zk)} ({'3D stack' if view != '2d' else '2D maps only'})")] if zk else []),
+            ("Read analysed", read),
             ("Precipitated if %T below", f"{threshold:g}"), ("Grouped by", GROUPS.get(group_by, "none")),
             ("Site version", version or "unversioned")]
 
@@ -753,6 +934,11 @@ def build_docx(result: dict, title: str = "", subtitle: str = "", intro: list[tu
         heading("Phase maps")
         picture(result["map_image"], "Transmission over the chosen factors. Black line = clear/turbid threshold; "
                 "tag = % of wells precipitated.")
+
+    for item in result.get("map3d_images", []):
+        heading(f"3D phase map: {item['title']}")
+        picture(item["image"], "One transmission map per level of the third variable, stacked. Black line = clear/turbid "
+                "threshold; green = clear, orange/red = turbid.")
 
     heading("Ranking")
     table_rows = result.get("table", [])
